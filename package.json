@@ -2,7 +2,7 @@
   "name": "comic-mania-3d",
   "private": true,
   "version": "0.1.0",
-  "description": "A 3D WebGL comic discovery hub: Marvel, DC, Manga, European BD and indie comics, a live catalogue of 100k+ titles and 1,700+ complete comics, manga and novels to read.",
+  "description": "A 3D WebGL comic discovery hub: Marvel, DC, Manga, European BD and indie comics, a live catalogue of 100k+ titles and 4,300+ complete comics, manga and novels to read.",
   "type": "module",
   "license": "MIT",
   "engines": {

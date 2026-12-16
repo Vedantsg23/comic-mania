@@ -56,6 +56,8 @@ export interface LibraryItem {
   issues?: ReadableIssue[];
   /** Project Gutenberg ebook id: readable in the in-app book reader. */
   bookId?: number;
+  /** Present-day rights holder of the characters (e.g. Quality Comics heroes now belong to DC). */
+  owner?: 'Marvel' | 'DC';
   license?: string;
   licenseUrl?: string;
   years?: string;

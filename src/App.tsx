@@ -14,7 +14,6 @@ import { SmoothScrollProvider } from '@/components/layout/SmoothScrollProvider';
 import { Navbar } from '@/components/ui/Navbar';
 import { HeroSection } from '@/components/ui/HeroSection';
 import { ComicDetailDrawer } from '@/components/ui/ComicDetailDrawer';
-import { PageFlipReader } from '@/components/ui/PageFlipReader';
 import { PullListDrawer } from '@/components/ui/PullListDrawer';
 import { LoreTimeline } from '@/components/ui/LoreTimeline';
 import { ComicGridFallback } from '@/components/ui/ComicGridFallback';
@@ -100,7 +99,6 @@ export default function App() {
       </footer>
 
       <ComicDetailDrawer />
-      <PageFlipReader />
       <PullListDrawer />
       <LibraryDrawer />
       <IssueReader />

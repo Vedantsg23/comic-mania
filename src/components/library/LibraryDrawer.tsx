@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bookmark, BookmarkCheck, BookOpen, ExternalLink, X } from 'lucide-react';
+import { Bookmark, BookmarkCheck, BookOpen, ExternalLink, Info, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useLibraryStore, useReadingProgress } from '@/hooks/useLibraryStore';
 import { useIsPulled, usePullList } from '@/hooks/usePullList';
@@ -138,11 +138,9 @@ function Body({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
             <BookOpen className="size-5" /> {lastIssue >= 0 ? `Continue ${issueLabel(item.issues[lastIssue]!)}` : `Read ${issueLabel(item.issues[0]!)}`}
           </button>
         ) : (
-          links[0] && (
-            <a href={links[0].url} target="_blank" rel="noreferrer" className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent py-3 font-bold text-ink-950 transition hover:brightness-110">
-              <BookOpen className="size-5" /> Read on {links[0].label}
-            </a>
-          )
+          <p className="flex flex-1 items-center gap-2 rounded-xl border border-white/10 bg-ink-950/40 px-4 py-3 text-sm text-paper/70">
+            <Info className="size-4 shrink-0 text-accent" /> Still under copyright: synopsis and details only.
+          </p>
         )}
         <button
           type="button"
@@ -204,9 +202,12 @@ function Body({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
         </div>
       )}
 
-      {links.length > 0 && (
-        <div className="px-5 pt-6">
-          <h3 className="font-mono text-xs tracking-[0.3em] text-paper/50 uppercase">{item.issues || item.bookId ? 'Source' : 'Where to read'}</h3>
+      {links.length > 0 && !item.issues && !item.bookId && (
+        <details className="group px-5 pt-6">
+          <summary className="cursor-pointer list-none font-mono text-xs tracking-[0.3em] text-paper/50 uppercase hover:text-accent">
+            <span className="group-open:hidden">+</span>
+            <span className="hidden group-open:inline">−</span> Official reading options (optional, opens another site)
+          </summary>
           <ul className="mt-3 grid gap-2 sm:grid-cols-2">
             {links.map((l) => (
               <li key={l.url}>
@@ -217,7 +218,7 @@ function Body({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
               </li>
             ))}
           </ul>
-        </div>
+        </details>
       )}
 
       <p className="mt-auto px-5 py-6 text-xs text-paper/40">
@@ -232,7 +233,7 @@ function Body({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
             ? 'These Golden Age issues are in the public domain; scans are streamed from the Internet Archive.'
             : item.license
               ? <>Shared by its creator under <a href={item.licenseUrl} target="_blank" rel="noreferrer" className="underline hover:text-accent">{item.license}</a>.</>
-              : 'Comic Mania links only to official and licensed readers.'}
+              : 'Comic Mania shows details only for copyrighted titles and never hosts their pages.'}
       </p>
     </>
   );

@@ -31,7 +31,7 @@ function matchesTab(i: LibraryItem, tab: LibraryTab): boolean {
     case 'Manhwa':
       return i.kind === 'Manhwa' || i.kind === 'Manhua';
     default:
-      return i.universe === tab && !i.issues && !i.bookId;
+      return (i.universe === tab && !i.issues && !i.bookId) || i.owner === tab;
   }
 }
 
@@ -102,7 +102,7 @@ export function useLibraryFeed(bundled: Bundled | null, tab: LibraryTab, rawQuer
 
   const base = useMemo(() => {
     if (!bundled) return [];
-    const pool = tab === 'free' ? bundled.free : tab === 'all' ? [...bundled.free, ...bundled.items] : bundled.items;
+    const pool = tab === 'free' ? bundled.free : tab === 'all' || tab === 'DC' || tab === 'Marvel' ? [...bundled.free, ...bundled.items] : bundled.items;
     return sortItems(pool.filter((i) => matchesTab(i, tab) && (tab !== 'free' || matchesFree(i, free)) && matchesQuery(i, query)), sort);
   }, [bundled, tab, query, sort, free]);
 
