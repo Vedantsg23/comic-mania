@@ -4,6 +4,7 @@
  *   Navbar (filters, search, pull list)
  *   HeroSection      scroll-driven 3D flight (Step 3)
  *   Vault            3D comic carousel (Step 4) or DOM grid fallback
+ *   LibrarySection   catalogue + live APIs + full public-domain issues
  *   LoreTimeline     parallax editorial timeline
  *   Drawer / Reader / Pull List overlays (Step 5)
  */
@@ -17,6 +18,9 @@ import { PageFlipReader } from '@/components/ui/PageFlipReader';
 import { PullListDrawer } from '@/components/ui/PullListDrawer';
 import { LoreTimeline } from '@/components/ui/LoreTimeline';
 import { ComicGridFallback } from '@/components/ui/ComicGridFallback';
+import { LibrarySection } from '@/components/library/LibrarySection';
+import { LibraryDrawer } from '@/components/library/LibraryDrawer';
+import { IssueReader } from '@/components/library/IssueReader';
 import { useUniverseTheme, useUniverseThemeSync } from '@/hooks/useUniverseTheme';
 import { canRun3D, usePerformanceTier } from '@/hooks/usePerformanceTier';
 import { useFontsReady } from '@/hooks/useFontsReady';
@@ -81,6 +85,8 @@ export default function App() {
           )}
         </section>
 
+        <LibrarySection />
+
         <LoreTimeline fontsReady={fontsReady} />
       </main>
 
@@ -88,12 +94,15 @@ export default function App() {
         <p className="font-comic text-2xl text-paper">
           Comic<span className="text-accent">Mania</span>
         </p>
-        <p className="mt-2">Built with React Three Fiber, GSAP and Lenis. Comic titles belong to their respective owners.</p>
+        <p className="mt-2">Built with React Three Fiber, GSAP and Lenis. Comic titles and cover art belong to their respective owners.</p>
+        <p className="mt-1">Catalogue data: AniList, MyAnimeList (Jikan), Open Library. Public-domain scans: Internet Archive.</p>
       </footer>
 
       <ComicDetailDrawer />
       <PageFlipReader />
       <PullListDrawer />
+      <LibraryDrawer />
+      <IssueReader />
     </SmoothScrollProvider>
   );
 }

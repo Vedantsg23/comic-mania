@@ -12,7 +12,7 @@ import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { getComicById } from '@/data/comics';
 import { useVaultStore } from '@/hooks/useVaultStore';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { getProceduralCoverUrl } from '@/utils/proceduralCover';
+import { useComicCover } from '@/hooks/useComicCover';
 import { MOTION } from '@/styles/tokens';
 import type { ComicIssue, ComicPagePreview } from '@/types/comic';
 
@@ -292,8 +292,8 @@ function Paper({ children, index }: { children: ReactNode; index?: number }) {
 }
 
 function CoverPage({ comic }: { comic: ComicIssue }) {
-  const src = useMemo(() => getProceduralCoverUrl(comic, 520), [comic]);
-  return <img src={src} alt={`${comic.title} cover`} className="h-full w-full object-cover" draggable={false} />;
+  const { src, onError } = useComicCover(comic, 520);
+  return <img src={src} onError={onError} referrerPolicy="no-referrer" alt={`${comic.title} cover`} className="h-full w-full object-cover" draggable={false} />;
 }
 
 function BackCover({ comic }: { comic: ComicIssue }) {

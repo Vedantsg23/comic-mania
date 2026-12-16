@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Bookmark, Check, Trash2, X } from 'lucide-react';
 import { getComicById } from '@/data/comics';
@@ -6,7 +6,10 @@ import { usePullList } from '@/hooks/usePullList';
 import { useVaultStore } from '@/hooks/useVaultStore';
 import { useUniverseStore } from '@/hooks/useUniverseTheme';
 import { useLenis } from '@/components/layout/SmoothScrollProvider';
-import { getProceduralCoverUrl } from '@/utils/proceduralCover';
+import { useComicCover } from '@/hooks/useComicCover';
+import { useLibraryStore } from '@/hooks/useLibraryStore';
+import type { PullListEntry } from '@/hooks/usePullList';
+import type { LibraryItem } from '@/types/library';
 import { MOTION } from '@/styles/tokens';
 import type { ComicIssue } from '@/types/comic';
 
@@ -72,12 +75,13 @@ export function PullListDrawer() {
               {entries.length === 0 ? (
                 <div className="mt-16 text-center">
                   <p className="font-comic text-3xl text-paper/70">Your pull box is empty.</p>
-                  <p className="mt-2 text-sm text-paper/50">Open an issue in the vault and tap “Add to Pull List”.</p>
+                  <p className="mt-2 text-sm text-paper/50">Open an issue in the vault or a title in the Library and add it to your Pull List.</p>
                 </div>
               ) : (
                 <motion.ul layout className="space-y-3">
                   <AnimatePresence initial={false}>
                     {entries.map((e) => {
+                      if (e.meta) return <LibraryPullItem key={e.id} entry={e} />;
                       const comic = getComicById(e.id);
                       return comic ? <PullItem key={e.id} comic={comic} read={e.read} /> : null;
                     })}
@@ -107,7 +111,7 @@ function PullItem({ comic, read }: { comic: ComicIssue; read: boolean }) {
   const select = useVaultStore((s) => s.select);
   const setUniverse = useUniverseStore((s) => s.setUniverse);
   const lenis = useLenis();
-  const thumb = useMemo(() => getProceduralCoverUrl(comic, 160), [comic]);
+  const thumb = useComicCover(comic, 160);
 
   const open = () => {
     setOpen(false);
@@ -130,7 +134,7 @@ function PullItem({ comic, read }: { comic: ComicIssue; read: boolean }) {
       className="flex gap-3 rounded-xl border border-white/5 bg-ink-900/40 p-2.5"
     >
       <button type="button" onClick={open} className="shrink-0" aria-label={`Open ${comic.title}`}>
-        <img src={thumb} alt="" className={'w-14 rounded shadow-slab ' + (read ? 'opacity-50 grayscale' : '')} />
+        <img src={thumb.src} onError={thumb.onError} referrerPolicy="no-referrer" alt="" className={'w-14 rounded shadow-slab ' + (read ? 'opacity-50 grayscale' : '')} />
       </button>
       <div className="min-w-0 flex-1">
         <button type="button" onClick={open} className="block max-w-full truncate text-left font-heading font-bold text-paper hover:text-accent">
@@ -148,6 +152,48 @@ function PullItem({ comic, read }: { comic: ComicIssue; read: boolean }) {
             <Check className="size-3" /> {read ? 'Read' : 'Mark read'}
           </button>
           <button type="button" onClick={() => remove(comic.id)} className="rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-paper/60 hover:border-red-500 hover:text-red-400">
+            Remove
+          </button>
+        </div>
+      </div>
+    </motion.li>
+  );
+}
+
+function LibraryPullItem({ entry }: { entry: PullListEntry }) {
+  const remove = usePullList((s) => s.remove);
+  const markRead = usePullList((s) => s.markRead);
+  const setOpen = usePullList((s) => s.setOpen);
+  const meta = entry.meta!;
+  const open = () => {
+    setOpen(false);
+    if (meta.item) useLibraryStore.getState().open(meta.item as LibraryItem);
+  };
+  return (
+    <motion.li
+      layout
+      initial={{ opacity: 0, x: -20 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: -40, height: 0, marginTop: 0 }}
+      className="flex gap-3 rounded-xl border border-white/5 bg-ink-900/40 p-2.5"
+    >
+      <button type="button" onClick={open} className="shrink-0" aria-label={`Open ${meta.title}`}>
+        <img src={meta.cover} alt="" referrerPolicy="no-referrer" className={'aspect-[2/3] w-14 rounded object-cover shadow-slab ' + (entry.read ? 'opacity-50 grayscale' : '')} />
+      </button>
+      <div className="min-w-0 flex-1">
+        <button type="button" onClick={open} className="block max-w-full truncate text-left font-heading font-bold text-paper hover:text-accent">
+          {meta.title}
+        </button>
+        <p className="truncate text-xs text-paper/50 capitalize">{meta.subtitle}</p>
+        <div className="mt-2 flex gap-2">
+          <button
+            type="button"
+            onClick={() => markRead(entry.id, !entry.read)}
+            className={'flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold ' + (entry.read ? 'border-accent text-accent' : 'border-white/10 text-paper/70 hover:border-accent')}
+          >
+            <Check className="size-3" /> {entry.read ? 'Read' : 'Mark read'}
+          </button>
+          <button type="button" onClick={() => remove(entry.id)} className="rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-paper/60 hover:border-red-500 hover:text-red-400">
             Remove
           </button>
         </div>

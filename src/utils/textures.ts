@@ -5,9 +5,9 @@
  */
 import * as THREE from 'three';
 import type { ComicIssue } from '@/types/comic';
-import { generateProceduralCover, resolveCoverSource } from '@/utils/proceduralCover';
+import { generateProceduralCover, hasRealCover, resolveCoverSource } from '@/utils/proceduralCover';
 
-const USE_COVER_IMAGES = import.meta.env.VITE_USE_COVER_IMAGES === 'true';
+const USE_COVER_IMAGES = import.meta.env.VITE_USE_COVER_IMAGES !== 'false';
 const coverCache = new Map<string, THREE.Texture>();
 const labelCache = new Map<string, THREE.Texture>();
 
@@ -18,13 +18,13 @@ function finish<T extends THREE.Texture>(tex: T, anisotropy = 8): T {
   return tex;
 }
 
-/** Cover texture: procedural immediately, swapped for /public/covers art when enabled and present. */
+/** Cover texture: procedural immediately, swapped for the real published cover once it loads (CORS-enabled hosts). */
 export function getCoverTexture(comic: ComicIssue): THREE.Texture {
   const cached = coverCache.get(comic.id);
   if (cached) return cached;
   const tex: THREE.Texture = finish(new THREE.Texture(generateProceduralCover(comic, { width: 512 })));
   coverCache.set(comic.id, tex);
-  if (USE_COVER_IMAGES) {
+  if (USE_COVER_IMAGES && hasRealCover(comic)) {
     void resolveCoverSource(comic).then((src) => {
       if (src instanceof HTMLImageElement) {
         tex.image = src;

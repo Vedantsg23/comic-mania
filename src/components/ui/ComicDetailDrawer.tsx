@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { AnimatePresence, motion, type Variants } from 'framer-motion';
 import { BookOpen, Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Globe, Star, X } from 'lucide-react';
 import { getComicById, UNIVERSE_THEMES } from '@/data/comics';
@@ -7,7 +7,7 @@ import { useIsPulled, usePullList } from '@/hooks/usePullList';
 import { useUniverseStore } from '@/hooks/useUniverseTheme';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useVisibleComics } from '@/hooks/useVisibleComics';
-import { getProceduralCoverUrl } from '@/utils/proceduralCover';
+import { useComicCover } from '@/hooks/useComicCover';
 import { MOTION } from '@/styles/tokens';
 import type { ComicIssue } from '@/types/comic';
 
@@ -75,7 +75,7 @@ function DrawerContent({ comic }: { comic: ComicIssue }) {
   const visible = useVisibleComics();
   const pulled = useIsPulled(comic.id);
   const toggle = usePullList((s) => s.toggle);
-  const thumb = useMemo(() => getProceduralCoverUrl(comic, 240), [comic]);
+  const thumb = useComicCover(comic, 240);
   const idx = visible.findIndex((c) => c.id === comic.id);
   const go = (d: number) => {
     if (!visible.length) return;
@@ -118,7 +118,7 @@ function DrawerContent({ comic }: { comic: ComicIssue }) {
       </motion.div>
 
       <motion.div variants={item} className="relative mt-5 flex gap-4">
-        <img src={thumb} alt="" className="w-24 shrink-0 rounded-md shadow-slab md:hidden" />
+        <img src={thumb.src} onError={thumb.onError} referrerPolicy="no-referrer" alt="" className="w-24 shrink-0 rounded-md shadow-slab md:hidden" />
         <div>
           <h2 className="font-comic text-4xl leading-[0.92] text-paper text-ink-stroke sm:text-5xl">
             {comic.title} <span className="text-accent-active">{comic.issueNumber}</span>

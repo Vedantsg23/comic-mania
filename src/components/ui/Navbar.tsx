@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { LayoutGroup, motion } from 'framer-motion';
-import { Bookmark, Search, X } from 'lucide-react';
+import { Bookmark, Library, Search, X } from 'lucide-react';
 import clsx from 'clsx';
 import { countByUniverse, UNIVERSE_FILTERS, UNIVERSE_THEMES } from '@/data/comics';
 import { useUniverseTheme } from '@/hooks/useUniverseTheme';
@@ -37,6 +37,13 @@ export function Navbar() {
       window.removeEventListener('scroll', onScroll);
     };
   }, []);
+
+  const goTo = (id: string) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (lenis) lenis.scrollTo(el, { offset: 0, duration: 1.6 });
+    else el.scrollIntoView({ behavior: 'smooth' });
+  };
 
   const goToVault = () => {
     const el = document.getElementById('vault');
@@ -87,8 +94,17 @@ export function Navbar() {
 
         <button
           type="button"
-          onClick={() => setPullOpen(true)}
+          onClick={() => goTo('library')}
           className="ml-auto flex shrink-0 items-center gap-2 rounded-full border border-white/10 bg-ink-900/40 px-3 py-2 text-sm font-semibold transition-colors hover:border-accent md:ml-0 sm:px-4"
+        >
+          <Library className="size-4 text-accent" />
+          <span className="hidden sm:inline">Library</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setPullOpen(true)}
+          className="flex shrink-0 items-center gap-2 rounded-full border border-white/10 bg-ink-900/40 px-3 py-2 text-sm font-semibold transition-colors hover:border-accent sm:px-4"
         >
           <Bookmark className="size-4 text-accent" />
           <span className="hidden sm:inline">Pull List</span>
