@@ -8,6 +8,8 @@ function alternates(src: string): string[] {
   const ia = src.match(/archive\.org\/download\/([^/]+)\//);
   if (ia) out.push(`https://archive.org/services/img/${ia[1]}`);
   if (src.includes('anilistcdn') && src.includes('/large/')) out.push(src.replace('/large/', '/medium/'));
+  const pg = src.match(/gutenberg\.org\/cache\/epub\/(\d+)\/images\/cover\.jpg$/);
+  if (pg) out.push(`https://www.gutenberg.org/cache/epub/${pg[1]}/pg${pg[1]}.cover.medium.jpg`);
   if (src.includes('gutenberg.org') && src.includes('.cover.medium.')) out.push(src.replace('.cover.medium.', '.cover.small.'));
   return out;
 }
@@ -23,8 +25,27 @@ const PALETTE = [
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 /** Lazy cover image: retries alternate sources, then falls back to a designed poster. */
-export function Cover({ src, title, color, className, eager = false }: { src: string; title: string; color?: string | null; className?: string; eager?: boolean }) {
-  const chain = useMemo(() => [src, ...alternates(src)], [src]);
+export function Cover({
+  src,
+  title,
+  color,
+  className,
+  eager = false,
+  onFail,
+}: {
+  src: string;
+  title: string;
+  color?: string | null;
+  className?: string;
+  eager?: boolean;
+  /** Called once every source has failed, so lists can drop the title instead of showing a placeholder. */
+  onFail?: () => void;
+}) {
+  // Last resort: the same image through our own proxy (beats hotlink blocks and flaky CDNs).
+  const chain = useMemo(() => {
+    const direct = [src, ...alternates(src)];
+    return /^https:\/\//.test(src) ? [...direct, `/api/img?url=${encodeURIComponent(src)}`] : direct;
+  }, [src]);
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
@@ -32,6 +53,9 @@ export function Cover({ src, title, color, className, eager = false }: { src: st
     setLoaded(false);
   }, [src]);
   const failed = attempt >= chain.length;
+  useEffect(() => {
+    if (failed) onFail?.();
+  }, [failed, onFail]);
   const [a, b] = PALETTE[hash(title) % PALETTE.length]!;
 
   return (

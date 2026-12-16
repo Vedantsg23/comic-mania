@@ -10,7 +10,7 @@ import csv, gzip, io, json, os, re, ssl, urllib.request
 CA = os.path.expanduser('~/.ccr/ca-bundle.crt')
 CTX = ssl.create_default_context(cafile=CA) if os.path.exists(CA) else ssl.create_default_context()
 OUT = os.path.join(os.path.dirname(__file__), '..', 'src', 'data', 'books.json')
-TARGET = int(os.environ.get('BOOKS_TARGET', '520'))
+TARGET = int(os.environ.get('BOOKS_TARGET', '3000'))
 UA = {'User-Agent': 'comic-mania-catalog/1.0 (+https://comic-mania.vercel.app)'}
 
 FICTION_SHELVES = re.compile(r'Novels|Short Stories|Science-Fiction|Science Fiction|Adventure|Classics of Literature|Children & Young|Crime, Thrillers|Romance|Mythology|Humour|Gothic|Horror|Ghost|Fantasy|Detective|Plays', re.I)
@@ -69,8 +69,6 @@ def main():
         r = catalog[bid]
         if bid in ranked_ids or not ok(r):
             continue
-        if not re.search(r'Classics of Literature|Science Fiction|Science-Fiction|Crime, Thrillers|Mythology|Children & Young', r['Bookshelves']):
-            continue
         picked.append((bid, 0))
 
     books, seen = [], set()
@@ -84,9 +82,9 @@ def main():
         books.append({
             'id': int(bid), 'title': title, 'authors': [author_name(r['Authors'])] if r['Authors'] else [],
             'genres': genres_for(r['Bookshelves'] + ' ' + r['Subjects']),
-            'cover': f'https://www.gutenberg.org/cache/epub/{bid}/pg{bid}.cover.medium.jpg',
+            'cover': f'https://www.gutenberg.org/cache/epub/{bid}/images/cover.jpg',  # full-size; the app falls back to the generated cover
             'downloads': downloads,
-            'summary': '; '.join(s.split(' -- ')[0] for s in r['Subjects'].split('; ')[:4]),
+            'summary': '; '.join(s.split(' -- ')[0] for s in r['Subjects'].split('; ')[:3])[:160],
             'died': None,
         })
     with open(OUT, 'w') as f:

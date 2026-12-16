@@ -8,13 +8,14 @@ archive.org at read time; nothing is rehosted.
 
 Usage: python3 scripts/fetch-public-domain.py
 """
-import json, os, re, ssl, sys, urllib.parse, urllib.request
+import json, os, re, socket, ssl, sys, urllib.parse, urllib.request
+socket.setdefaulttimeout(40)
 from concurrent.futures import ThreadPoolExecutor
 
 CA = os.path.expanduser('~/.ccr/ca-bundle.crt')
 CTX = ssl.create_default_context(cafile=CA) if os.path.exists(CA) else ssl.create_default_context()
 OUT = os.path.join(os.path.dirname(__file__), '..', 'src', 'data', 'publicDomain.json')
-PER_SERIES = int(os.environ.get('PD_PER_SERIES', '40'))
+PER_SERIES = int(os.environ.get('PD_PER_SERIES', '200'))
 
 # (series title, identifier prefix, publisher, years, genre, blurb[, max issue number in the public-domain run])
 SERIES = [
@@ -50,10 +51,39 @@ SERIES = [
   ("Crime and Punishment", "CrimeAndPunishment", "Lev Gleason", "1948–1955", "Crime", "Lev Gleason's follow-up to Crime Does Not Pay."),
   ("Journey into Fear", "JourneyIntoFear", "Superior", "1951–1954", "Horror", "Canadian-made pre-Code horror from Superior Publishers."),
   ("Tales of Horror", "TalesOfHorror", "Toby Press", "1952–1954", "Horror", "Pre-Code horror from Toby Press."),
+  ("Planet Comics", "PlanetComics", "Fiction House", "1940–1953", "Sci-fi", "Fiction House's space-opera anthology: Futura, Mysta of the Moon and the Lost World."),
+  ("Jungle Comics", "JungleComics", "Fiction House", "1940–1954", "Adventure", "Kaanga, Lord of the Jungle, and Camilla, Queen of the Lost Empire."),
+  ("Fight Comics", "FightComics", "Fiction House", "1940–1954", "War", "Boxing, war and jungle action, home of Senorita Rio and Tiger Girl."),
+  ("Wings Comics", "WingsComics", "Fiction House", "1940–1954", "War", "Aviation adventures with Captain Wings and Jane Martin."),
+  ("Rangers Comics", "RangersComics", "Fiction House", "1941–1952", "War", "Rangers of Freedom, Firehair and Werewolf Hunter."),
+  ("Jumbo Comics", "JumboComics", "Fiction House", "1938–1953", "Adventure", "Sheena, Queen of the Jungle, in her original home."),
+  ("Wonderworld Comics", "WonderworldComics", "Fox", "1939–1941", "Superhero", "The Flame and Yarko the Great from Fox Feature Syndicate."),
+  ("Mystery Men Comics", "MysteryMenComics", "Fox", "1939–1942", "Superhero", "The Green Mask, Rex Dexter of Mars and Zanzibar the Magician."),
+  ("Fantastic Comics", "FantasticComics", "Fox", "1939–1941", "Superhero", "Samson, Stardust the Super Wizard and Space Smith."),
+  ("Weird Comics", "WeirdComics", "Fox", "1940–1942", "Superhero", "The Birdman, the Dart and Thor, from Fox's early line."),
+  ("Phantom Lady", "PhantomLady", "Fox", "1947–1949", "Superhero", "Sandra Knight's Phantom Lady with Matt Baker's famous art."),
+  ("Exciting Comics", "ExcitingComics", "Nedor / Standard", "1940–1949", "Superhero", "The Black Terror's first appearances and the Judge."),
+  ("Thrilling Comics", "ThrillingComics", "Nedor / Standard", "1940–1951", "Superhero", "Doc Strange (not that one) and Princess Pantha."),
+  ("Startling Comics", "StartlingComics", "Nedor / Standard", "1940–1951", "Superhero", "The Fighting Yank, Captain Future and Pyroman."),
+  ("America's Best Comics", "AmericasBestComics", "Nedor / Standard", "1942–1949", "Superhero", "Nedor's all-star line-up: Black Terror, the Liberator and Doc Strange."),
+  ("Fighting Yank", "FightingYank", "Nedor / Standard", "1942–1949", "Superhero", "Bruce Carter III, empowered by his Revolutionary War ancestor's cloak."),
+  ("Airboy Comics", "AirboyComics", "Hillman", "1945–1953", "War", "Airboy and his bat-winged plane Birdie, with Valkyrie and the Heap."),
+  ("Air Fighters Comics", "AirFightersComics", "Hillman", "1941–1945", "War", "Airboy's debut series, home of the Heap."),
+  ("Adventures into Darkness", "AdventuresIntoDarkness", "Standard", "1952–1954", "Horror", "Standard's pre-Code horror with Alex Toth art."),
+  ("Strange Worlds", "StrangeWorlds", "Avon", "1950–1955", "Sci-fi", "Avon's sci-fi anthology with Wally Wood and Joe Orlando."),
+  ("Forbidden Worlds", "ForbiddenWorlds", "ACG", "1951–1954", "Horror", "American Comics Group's long-running supernatural anthology (pre-Code issues)."),
+  ("Adventures into the Unknown", "AdventuresIntoTheUnknown", "ACG", "1948–1954", "Horror", "The first continuing horror comic series (pre-Code issues)."),
+  ("Speed Comics", "SpeedComics", "Brookwood / Harvey", "1939–1947", "Superhero", "Shock Gibson, Captain Freedom and the Black Cat."),
+  ("Champion Comics", "ChampionComics", "Harvey", "1939–1940", "Superhero", "The Champ, Blackstone and early Harvey heroes."),
 ]
 
-def get(url):
-    return json.load(urllib.request.urlopen(url, context=CTX, timeout=90))
+def get(url, tries=3):
+    for t in range(tries):
+        try:
+            return json.load(urllib.request.urlopen(url, context=CTX, timeout=40))
+        except Exception:
+            if t == tries - 1:
+                raise
 
 def search(prefix):
     q = f'identifier:{prefix}* AND mediatype:texts AND collection:(folkscanomy OR comics)'
@@ -85,7 +115,11 @@ def main():
     for row in SERIES:
         title, prefix, publisher, years, genre, blurb = row[:6]
         max_no = row[6] if len(row) > 6 else 9999
-        docs = search(prefix)
+        try:
+            docs = search(prefix)
+        except Exception as e:
+            print(f"{title}: search failed ({e})", flush=True)
+            docs = []
         cands = []
         for d in docs:
             n = issue_no(d['identifier'], prefix)

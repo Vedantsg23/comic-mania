@@ -81,8 +81,7 @@ export function generateProceduralCover(comic: ComicIssue, opts: CoverOptions = 
     }
   }
 
-  // 4. Hero glyph: a bold silhouette-ish emblem built from the title initial
-  const initial = (comic.title.replace(/^The\s+/i, '')[0] ?? '?').toUpperCase();
+  // 4. Starburst emblem (no lettering: placeholders should read as art, not a stand-in initial)
   ctx.save();
   ctx.translate(fx, fy);
   ctx.rotate((rand() - 0.5) * 0.25);
@@ -94,13 +93,12 @@ export function generateProceduralCover(comic: ComicIssue, opts: CoverOptions = 
   ctx.lineWidth = 7 * u;
   ctx.strokeStyle = '#000';
   ctx.stroke();
-  ctx.font = `${150 * u}px ${displayFont()}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineWidth = 10 * u;
-  ctx.strokeText(initial, 0, 8 * u);
+  ctx.beginPath();
+  starPath(ctx, 0, 0, 14, emblemR * 0.55, emblemR * 0.4);
   ctx.fillStyle = '#FFF5E1';
-  ctx.fillText(initial, 0, 8 * u);
+  ctx.fill();
+  ctx.lineWidth = 5 * u;
+  ctx.stroke();
   ctx.restore();
 
   // 5. Masthead band

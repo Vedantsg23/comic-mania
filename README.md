@@ -4,7 +4,7 @@
 
 ### A 3D global comic discovery vault
 
-**Fly through a WebGL multiverse, browse Marvel, DC, manga, manhwa, European bande dessinée and indie comics in an interactive 3D archive, and read 1,788 complete comics, manga volumes and novels right in the browser.**
+**Fly through a WebGL multiverse, browse Marvel, DC, manga, manhwa, European bande dessinée and indie comics in an interactive 3D archive, and read 4,315 complete comics, manga volumes and novels right in the browser.**
 
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -27,7 +27,7 @@
 
 Comic Mania turns a flat comic catalogue into a tactile, cinematic 3D experience. A scroll-driven camera flies like a superhero along a spline through a halftone skyline of floating comic panels, then lands in a spatial vault where every issue is a physical slab you can drag, tilt, focus and open.
 
-Below the vault sits **the Library**: a searchable catalogue with real cover art that streams from public APIs (MyAnimeList, AniList, Open Library) for well over 100,000 browsable titles, plus **1,788 titles you can read in full in the app**: 1,227 public-domain Golden Age comic issues, 88 volumes and chapters of free-licensed manga and webcomics, and 473 classic novels (67,343 comic pages in total).
+Below the vault sits **the Library**: a searchable catalogue with real cover art that streams from public APIs (MyAnimeList, AniList, Open Library) for well over 100,000 browsable titles, plus **4,315 titles you can read in full in the app**: 1,415 public-domain Golden Age comic issues, 88 volumes and chapters of free-licensed manga and webcomics, and 2,812 classic novels (74,724 comic pages in total). Everything is read inside the site; copyrighted titles get an info page with synopsis and details, with official links only as an optional extra.
 
 It is built as a portfolio piece: strongly typed data, a CSS-variable theme engine shared by the DOM and WebGL, performance tiers for low-end devices, and a legal-first content policy (metadata and official links for licensed work, full pages only for public-domain comics).
 
@@ -35,9 +35,9 @@ It is built as a portfolio piece: strongly typed data, a CSS-variable theme engi
 
 | | What you get | Source |
 | :-- | :-- | :-- |
-| 📚 | **Golden Age comics**: 32 series, 1,227 complete issues, readable in-app (single page, two-page spread or vertical scroll, zoom 100–300 %, drag to pan, swipe, keyboard, saved progress, next issue) | Public-domain scans streamed from the [Internet Archive](https://archive.org) |
+| 📚 | **Golden Age comics**: 34 series, 1,415 complete issues (including Quality Comics heroes now owned by DC: Plastic Man, Blackhawk, Doll Man, Kid Eternity), readable in-app (single page, two-page spread or vertical scroll, zoom 100–300 %, drag to pan, swipe, keyboard, saved progress, next issue) | Public-domain scans streamed from the [Internet Archive](https://archive.org) |
 | 🎌 | **Free manga and webcomics**: *Give My Regards to Black Jack* (13 volumes, released for free reuse by Shuho Sato), *Pepper&Carrot* (39 episodes, CC BY), *Twokinds* (34 chapters, CC BY-NC-SA), *Diesel Sweeties* (CC BY-NC) | [Internet Archive](https://archive.org), [peppercarrot.com](https://www.peppercarrot.com) |
-| 📖 | **473 classic novels** in a book reader with chapters, contents, font size, dark / sepia / light themes and saved place: *Frankenstein*, *Dracula*, *Sherlock Holmes*, *Pride and Prejudice*, *Moby Dick*, Verne, Wells, Dickens, Twain… | [Project Gutenberg](https://www.gutenberg.org), served through a cached Vercel function |
+| 📖 | **2,812 classic novels** in a book reader with chapters, contents, font size, dark / sepia / light themes and saved place: *Frankenstein*, *Dracula*, *Sherlock Holmes*, *Pride and Prejudice*, *Moby Dick*, Verne, Wells, Dickens, Twain… | [Project Gutenberg](https://www.gutenberg.org), served through a cached Vercel function |
 | 🍥 | **Manga, manhwa and manhua**: 450 bundled titles with covers, scores, genres and synopses, then endless live browsing and search | [AniList](https://anilist.co), [MyAnimeList](https://myanimelist.net) via [Jikan](https://jikan.moe) |
 | 🦸 | **Marvel, DC, European and indie** graphic novels with covers, creators and descriptions, plus endless live browsing | [Open Library](https://openlibrary.org) |
 | 🔗 | **Where to read**: every licensed title links to official readers (MANGA Plus, VIZ, WEBTOON, Marvel Unlimited, DC Universe Infinite, Libby, Hoopla) | Publisher sites |
@@ -71,11 +71,11 @@ Scrolling drives a camera along a `CatmullRomCurve3` rail through a procedurally
 
 <img src="docs/vault-focus.jpg" alt="Focused issue with detail drawer" width="860" />
 
-### 📖 3. Page-flip reader
+### 📖 3. Full-issue reader
 
-<img src="docs/page-flip.gif" alt="3D page-turn reader" width="860" />
+<img src="docs/reader.gif" alt="Reading a public-domain Golden Age comic page by page, with zoom" width="860" />
 
-Two-sided CSS 3D leaves hinge on the spine (`preserve-3d` + back-face culling), lift slightly mid-turn and cast a moving shadow. Spreads on desktop, single pages with swipe on mobile, zoom to 250% with drag-to-pan, and keyboard control (← → + −).
+Real, complete public-domain comics: every page of every issue, streamed from the Internet Archive. Single pages, two-page spreads or vertical scroll; zoom to 300% with buttons, `+`/`−`, Ctrl+scroll or double-click, drag to pan, swipe on mobile, and your place is saved per issue. Copyrighted titles in the vault never show invented pages: their drawer links straight to the official and library readers.
 
 ### 🗞️ 4. Parallax lore timeline
 
@@ -94,7 +94,7 @@ Every issue sorted by year with layered GSAP `scrub` parallax: giant year numera
 | 🎢 | **Scroll-linked 3D flight** | A `CatmullRomCurve3` camera rail driven by Lenis + GSAP `ScrollTrigger`. The camera banks into turns (roll from curve curvature), dives and weaves past floating covers, speed-lines and halftone particles. |
 | 🪐 | **Spatial comic vault** | Curved cylindrical carousel of 3D slabs with drag inertia, pointer-tilt physics, specular foil highlights and a camera dolly that focuses the selected issue. |
 | 🎨 | **Universe theming** | `All`, `Marvel`, `DC`, `Manga`, `Euro BD`, `Indie` re-tint CSS tokens, ambient lights, fog and bloom together in about 700 ms. Hovering an issue lends its own glow to the scene. |
-| 📖 | **Page-flip reader** | Glassmorphic detail drawer with creators, cultural impact and reading order, plus a 3D page-turn preview with zoom. |
+| 🔗 | **Detail drawer** | Glassmorphic drawer with creators, cultural impact, reading order and links to official readers (Marvel Unlimited, DC Universe Infinite, MANGA Plus, Libby and more). |
 | 📚 | **The Library** | Tabs for Read free, Everything, Manga, Manhwa, Marvel, DC, European and Indie; genre filter, four sort orders, infinite scroll and live API search. |
 | 📰 | **Full-issue reader** | Complete comics and manga with page prefetching, spreads, vertical scroll, zoom in/out (buttons, `+`/`−`, Ctrl+scroll, double-click, drag to pan), swipe and per-issue progress. |
 | 📖 | **Book reader** | Novels split into chapters with a contents panel, adjustable text size, three reading themes and saved place. |
@@ -152,7 +152,6 @@ comic-mania/
 │   │   │   ├── HeroSection.tsx          # Scroll track + ScrollTrigger + static fallback
 │   │   │   ├── HeroOverlay.tsx          # Scroll-synced kinetic typography + SFX
 │   │   │   ├── ComicDetailDrawer.tsx    # Glass drawer / mobile bottom sheet
-│   │   │   ├── PageFlipReader.tsx       # 3D page-turn preview with zoom
 │   │   │   ├── PullListDrawer.tsx       # Bookmarked reading queue
 │   │   │   ├── LoreTimeline.tsx         # Parallax editorial timeline
 │   │   │   └── ComicGridFallback.tsx    # DOM vault for no-WebGL / reduced motion
@@ -168,9 +167,9 @@ comic-mania/
 │   ├── data/
 │   │   ├── comics.ts                # 22 curated issues, universe themes, query helpers
 │   │   ├── catalog.json             # 554-title snapshot (AniList + Open Library)
-│   │   ├── publicDomain.json        # 1,227 readable Golden Age issues (Internet Archive)
+│   │   ├── publicDomain.json        # 1,415 readable Golden Age issues (Internet Archive)
 │   │   ├── openComics.json          # Free-licensed manga and webcomics
-│   │   ├── books.json               # 473 public-domain novels (Project Gutenberg)
+│   │   ├── books.json               # 2,812 public-domain novels (Project Gutenberg)
 │   │   └── coverOverrides.json      # Real covers for the curated vault issues
 │   ├── hooks/
 │   │   ├── usePullList.ts           # Persistent bookmarks (zustand/persist)
@@ -203,7 +202,7 @@ comic-mania/
 
 ## Dataset
 
-`src/data/catalog.json` (554 titles), `src/data/publicDomain.json` (1,227 issues), `src/data/openComics.json` (88 parts), `src/data/books.json` (473 novels) and `src/data/coverOverrides.json` are generated snapshots. `src/data/comics.ts` ships the 22 landmark issues in the 3D vault:
+`src/data/catalog.json` (554 titles), `src/data/publicDomain.json` (1,415 issues), `src/data/openComics.json` (88 parts), `src/data/books.json` (2,812 novels) and `src/data/coverOverrides.json` are generated snapshots. `src/data/comics.ts` ships the 22 landmark issues in the 3D vault:
 
 | Universe | Issues |
 | :-- | :-- |
@@ -265,9 +264,9 @@ Live at **https://comic-mania.vercel.app**, deployed on Vercel from `main` (Vite
 - [x] Project structure, dataset, theme tokens and procedural covers
 - [x] Scroll-driven hero flight with banking, speed effects and fallbacks
 - [x] 3D vault with drag inertia, hover tilt, focus camera and universe filtering
-- [x] Detail drawer, page-flip reader, Pull List and parallax timeline
+- [x] Detail drawer with official reader links, Pull List and parallax timeline
 - [x] Real cover art (Open Library / AniList)
-- [x] Library with live catalogue APIs and 1,788 titles readable in full
+- [x] Library with live catalogue APIs and 4,315 titles readable in full
 - [ ] Shareable deep links (`/issue/:slug`)
 
 ## Credits and disclaimer

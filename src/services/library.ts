@@ -49,14 +49,14 @@ export interface Bundled {
 
 export const archivePage = (id: string, n: number, width = 1100, sub?: string): string =>
   `https://archive.org/download/${encodeURIComponent(id)}/${sub ? `${encodeURIComponent(sub)}/` : ''}page/n${n}_w${width}.jpg`;
-export const archiveCover = (id: string): string => archivePage(id, 0, 420);
+export const archiveCover = (id: string): string => archivePage(id, 0, 800);
 
 /** Image URL of page n (0-based) of a readable issue. */
 export function issuePage(issue: ReadableIssue, n: number, width = 1100): string {
   if (issue.pageUrls) return issue.pageUrls[n] ?? '';
   return archivePage(issue.id, n + (issue.start ?? 0), width, issue.sub);
 }
-export const issueCover = (issue: ReadableIssue): string => issue.cover ?? issuePage(issue, 0, 420);
+export const issueCover = (issue: ReadableIssue): string => issue.cover ?? issuePage(issue, 0, 640);
 export const issueLabel = (issue: ReadableIssue): string => issue.label ?? `#${issue.number}`;
 export const gutenbergUrl = (id: number): string => `https://www.gutenberg.org/ebooks/${id}`;
 export const archiveDetails = (id: string): string => `https://archive.org/details/${encodeURIComponent(id)}`;
@@ -83,8 +83,9 @@ export function loadBundled(): Promise<Bundled> {
       cover: archiveCover(s.cover),
       creators: [],
       publisher: s.publisher,
-      genres: [s.genre, 'Public domain'],
-      synopsis: s.synopsis,
+      genres: s.publisher === 'Quality' ? [s.genre, 'Public domain', 'Now DC'] : [s.genre, 'Public domain'],
+      owner: s.publisher === 'Quality' ? ('DC' as const) : undefined,
+      synopsis: s.publisher === 'Quality' ? `${s.synopsis} Quality's heroes were later bought by DC; these original issues are in the public domain.` : s.synopsis,
       links: [{ label: 'Internet Archive', url: archiveDetails(s.cover) }],
       sourceUrl: archiveDetails(s.cover),
       issues: s.issues,
@@ -286,7 +287,7 @@ export async function fetchAniList(opts: {
   if (!res.ok) throw new Error(`AniList ${res.status}`);
   const json = (await res.json()) as { data: { Page: { pageInfo: { total: number; hasNextPage: boolean }; media: AlMedia[] } } };
   const p = json.data.Page;
-  return { items: p.media.map(mapAniList), total: p.pageInfo.total, hasNext: p.pageInfo.hasNextPage };
+  return { items: p.media.filter((m) => (m.coverImage.extraLarge || m.coverImage.large) && !/\/default\.(jpg|png)/.test(m.coverImage.large)).map(mapAniList), total: p.pageInfo.total, hasNext: p.pageInfo.hasNextPage };
 }
 
 /* ------------------------------------------------------------------ live: Jikan (MyAnimeList) */

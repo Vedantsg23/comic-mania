@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { AnimatePresence, motion, type Variants } from 'framer-motion';
-import { BookOpen, Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Globe, Star, X } from 'lucide-react';
+import { Bookmark, ExternalLink, Info, BookmarkCheck, ChevronLeft, ChevronRight, Globe, Star, X } from 'lucide-react';
 import { getComicById, UNIVERSE_THEMES } from '@/data/comics';
 import { useVaultStore } from '@/hooks/useVaultStore';
 import { useIsPulled, usePullList } from '@/hooks/usePullList';
@@ -9,6 +9,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useVisibleComics } from '@/hooks/useVisibleComics';
 import { useComicCover } from '@/hooks/useComicCover';
 import { MOTION } from '@/styles/tokens';
+import { OFFICIAL_READERS } from '@/services/library';
 import type { ComicIssue } from '@/types/comic';
 
 /**
@@ -19,7 +20,6 @@ export function ComicDetailDrawer() {
   const selectedId = useVaultStore((s) => s.selectedId);
   const comic = selectedId ? getComicById(selectedId) : undefined;
   const select = useVaultStore((s) => s.select);
-  const readerOpen = useVaultStore((s) => s.readerOpen);
   const setActiveAccent = useUniverseStore((s) => s.setActiveAccent);
   const isDesktop = useMediaQuery('(min-width: 768px)');
 
@@ -31,7 +31,7 @@ export function ComicDetailDrawer() {
   useEffect(() => {
     if (!comic) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !useVaultStore.getState().readerOpen) select(null);
+      if (e.key === 'Escape') select(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -43,7 +43,7 @@ export function ComicDetailDrawer() {
 
   return (
     <AnimatePresence>
-      {comic && !readerOpen && (
+      {comic && (
         <motion.aside
           key="drawer"
           role="dialog"
@@ -71,7 +71,7 @@ export function ComicDetailDrawer() {
 
 function DrawerContent({ comic }: { comic: ComicIssue }) {
   const select = useVaultStore((s) => s.select);
-  const openReader = useVaultStore((s) => s.openReader);
+  const readers = [...(OFFICIAL_READERS[comic.universe] ?? []), ...OFFICIAL_READERS.Library!];
   const visible = useVisibleComics();
   const pulled = useIsPulled(comic.id);
   const toggle = usePullList((s) => s.toggle);
@@ -139,14 +139,9 @@ function DrawerContent({ comic }: { comic: ComicIssue }) {
 
       {/* Actions */}
       <motion.div variants={item} className="relative mt-6 grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={openReader}
-          className="flex items-center justify-center gap-2 rounded-xl py-3 font-heading font-bold text-black transition-transform hover:-translate-y-0.5"
-          style={{ background: comic.theme.glowHex, boxShadow: `4px 4px 0 #000` }}
-        >
-          <BookOpen className="size-4" /> Preview issue
-        </button>
+        <p className="flex items-center gap-2 rounded-xl border border-white/10 bg-ink-900/50 px-3 py-3 text-xs text-paper/70">
+          <Info className="size-4 shrink-0" style={{ color: comic.theme.glowHex }} /> Copyrighted: details only
+        </p>
         <button
           type="button"
           onClick={() => toggle(comic.id)}
@@ -178,6 +173,27 @@ function DrawerContent({ comic }: { comic: ComicIssue }) {
       <Section title="Reading order" variants={item}>
         <ReadingOrder comic={comic} />
       </Section>
+
+      <motion.details variants={item} className="group relative mt-7">
+        <summary className="cursor-pointer list-none font-mono text-[11px] tracking-[0.3em] text-paper/50 uppercase hover:text-paper">
+          <span className="group-open:hidden">+</span>
+          <span className="hidden group-open:inline">−</span> Official reading options (optional)
+        </summary>
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {readers.map((l) => (
+            <li key={l.url}>
+              <a
+                href={l.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-ink-900/50 px-3 py-1.5 text-xs font-semibold text-paper transition-colors hover:border-accent"
+              >
+                {l.label} <ExternalLink className="size-3" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </motion.details>
 
       <motion.ul variants={item} className="relative mt-6 flex flex-wrap gap-2">
         {comic.tags.map((t) => (

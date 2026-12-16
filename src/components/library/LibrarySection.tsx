@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { LayoutGroup, motion } from 'framer-motion';
 import { BookOpen, Globe2, Loader2, Search, Sparkles, X } from 'lucide-react';
 import clsx from 'clsx';
@@ -202,7 +202,7 @@ export function LibrarySection() {
           {!feed.hasMore && feed.items.length > 0 && <p className="text-sm text-paper/40">That's the whole shelf.</p>}
         </div>
 
-        <ReadFreeLegally />
+        
 
         <p className="mt-10 text-center text-xs text-paper/40">
           Data and covers: <a className="underline hover:text-accent" href="https://anilist.co" target="_blank" rel="noreferrer">AniList</a>,{' '}
@@ -229,11 +229,15 @@ function Stat({ value, label, icon }: { value: string; label: string; icon: Reac
 }
 
 function Card({ item, index, onOpen }: { item: LibraryItem; index: number; onOpen: () => void }) {
+  // A title whose cover cannot be loaded from anywhere is hidden rather than shown as a placeholder.
+  const [broken, setBroken] = useState(false);
+  const hide = useCallback(() => setBroken(true), []);
   const sub = item.bookId
     ? item.creators.join(', ') || 'Novel'
     : item.issues
     ? `${item.issues.length} ${item.kind === 'Golden Age' ? 'issues' : 'parts'} · ${item.years ?? ''}`
     : [item.kind === 'Graphic novel' ? item.universe : item.kind, item.year].filter(Boolean).join(' · ');
+  if (broken) return null;
   return (
     <motion.li
       initial={{ opacity: 0, y: 18 }}
@@ -244,7 +248,7 @@ function Card({ item, index, onOpen }: { item: LibraryItem; index: number; onOpe
     >
       <button type="button" onClick={onOpen} className="group block w-full text-left" aria-label={`${item.title}, ${sub}`}>
         <div className="relative">
-          <Cover src={item.cover} title={item.title} color={item.color} className="aspect-[2/3] w-full rounded-xl shadow-slab ring-1 ring-white/10 transition duration-300 group-hover:-translate-y-1 group-hover:ring-accent" />
+          <Cover src={item.cover} title={item.title} color={item.color} onFail={hide} className="aspect-[2/3] w-full rounded-xl shadow-slab ring-1 ring-white/10 transition duration-300 group-hover:-translate-y-1 group-hover:ring-accent" />
           {item.issues || item.bookId ? (
             <span className="absolute top-2 left-2 rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold tracking-wider text-ink-950 uppercase">
               {item.bookId ? 'Novel' : item.kind === 'Golden Age' ? 'Read free' : item.kind}
@@ -270,33 +274,3 @@ function GridSkeleton() {
   );
 }
 
-const LEGAL = [
-  { name: 'MANGA Plus', what: 'Free latest chapters from Shueisha (One Piece, Jujutsu Kaisen…)', url: 'https://mangaplus.shueisha.co.jp/' },
-  { name: 'VIZ Shonen Jump', what: 'Free first and latest chapters of Jump series', url: 'https://www.viz.com/shonenjump' },
-  { name: 'WEBTOON', what: 'Thousands of free manhwa and webcomics', url: 'https://www.webtoons.com/' },
-  { name: 'Marvel Unlimited', what: '30,000+ Marvel comics, plus free issues on marvel.com', url: 'https://www.marvel.com/unlimited' },
-  { name: 'DC Universe Infinite', what: 'The DC back catalogue, Batman to Watchmen', url: 'https://www.dcuniverseinfinite.com/' },
-  { name: 'Comic Book Plus', what: '40,000+ public-domain comics', url: 'https://comicbookplus.com/' },
-  { name: 'Digital Comic Museum', what: 'Golden Age public-domain archive', url: 'https://digitalcomicmuseum.com/' },
-  { name: 'Libby & Hoopla', what: 'Free with a library card: manga and graphic novels', url: 'https://libbyapp.com/' },
-];
-
-function ReadFreeLegally() {
-  return (
-    <div className="mt-16">
-      <h3 className="font-comic text-4xl text-paper">
-        Read free, <span className="text-accent">legally</span>
-      </h3>
-      <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {LEGAL.map((l) => (
-          <li key={l.name}>
-            <a href={l.url} target="_blank" rel="noreferrer" className="glass block h-full rounded-2xl p-4 transition hover:-translate-y-0.5 hover:border-accent">
-              <p className="font-heading font-bold text-paper">{l.name} ↗</p>
-              <p className="mt-1 text-sm text-paper/60">{l.what}</p>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
