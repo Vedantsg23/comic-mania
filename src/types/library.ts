@@ -2,7 +2,7 @@
 import type { ComicUniverse } from '@/types/comic';
 
 export type LibrarySource = 'anilist' | 'jikan' | 'openlibrary' | 'archive' | 'gutenberg';
-export type LibraryKind = 'Manga' | 'Manhwa' | 'Manhua' | 'One-shot' | 'Light novel' | 'Graphic novel' | 'Golden Age' | 'Webcomic' | 'Novel';
+export type LibraryKind = 'Manga' | 'Manhwa' | 'Manhua' | 'One-shot' | 'Light novel' | 'Graphic novel' | 'Golden Age' | 'Webcomic' | 'Comic strip' | 'Novel';
 
 export interface LibraryLink {
   label: string;

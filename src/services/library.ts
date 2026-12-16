@@ -103,9 +103,9 @@ export function loadBundled(): Promise<Bundled> {
       cover: s.cover ?? issueCover(s.issues[0]!),
       creators: [s.publisher],
       publisher: s.publisher,
-      genres: [s.genre, s.kind === 'Manga' ? 'Manga' : 'Webcomic'],
+      genres: [s.genre, s.kind],
       synopsis: s.synopsis,
-      links: [{ label: s.kind === 'Manga' ? 'Internet Archive' : 'Official site', url: s.homepage }],
+      links: [{ label: s.homepage.includes('archive.org') ? 'Internet Archive' : 'Official site', url: s.homepage }],
       sourceUrl: s.homepage,
       license: s.license,
       licenseUrl: s.licenseUrl,
@@ -134,7 +134,7 @@ export function loadBundled(): Promise<Bundled> {
     const issueCount = pd.issueCount + open.reduce((a, s) => a + s.issues.length, 0);
     const pageCount = pd.pageCount + open.reduce((a, s) => a + s.issues.reduce((x, i) => x + i.pages, 0), 0);
     return {
-      items: dedupe(cat),
+      items: dedupe(cat).filter(isReadable),
       free: [...openItems, ...free, ...bookItems],
       readableCount: issueCount + bookItems.length,
       issueCount,
@@ -152,44 +152,21 @@ function dedupe(items: LibraryItem[]): LibraryItem[] {
 
 /* ------------------------------------------------------------------ official reader links */
 
-export const OFFICIAL_READERS: Record<string, LibraryLink[]> = {
-  Marvel: [
-    { label: 'Marvel Unlimited', url: 'https://www.marvel.com/unlimited' },
-    { label: 'Free Marvel comics', url: 'https://www.marvel.com/comics/discover/1278/free-comics' },
-  ],
-  DC: [
-    { label: 'DC Universe Infinite', url: 'https://www.dcuniverseinfinite.com/' },
-    { label: 'Free DC comics', url: 'https://www.dc.com/comics' },
-  ],
-  Manga: [
-    { label: 'MANGA Plus', url: 'https://mangaplus.shueisha.co.jp/' },
-    { label: 'VIZ Shonen Jump', url: 'https://www.viz.com/shonenjump' },
-  ],
-  Manhwa: [
-    { label: 'WEBTOON', url: 'https://www.webtoons.com/' },
-    { label: 'Tapas', url: 'https://tapas.io/' },
-  ],
-  European: [{ label: 'Europe Comics', url: 'https://www.europecomics.com/' }],
-  Indie: [{ label: 'Comixology / Kindle', url: 'https://www.amazon.com/comixology' }],
-  Library: [
-    { label: 'Libby (library card)', url: 'https://libbyapp.com/' },
-    { label: 'Hoopla (library card)', url: 'https://www.hoopladigital.com/' },
-  ],
+export const OFFICIAL_READERS: Record<'Marvel' | 'DC', LibraryLink[]> = {
+  Marvel: [{ label: 'Marvel Unlimited', url: 'https://www.marvel.com/unlimited' }],
+  DC: [{ label: 'DC Universe Infinite', url: 'https://www.dcuniverseinfinite.com/' }],
 };
 
+/** Where to read a title: its own official links, or the publisher's reading service for Marvel and DC. */
 export function readLinksFor(item: LibraryItem): LibraryLink[] {
   const own = item.links ?? [];
-  const key =
-    item.kind === 'Manhwa' || item.kind === 'Manhua'
-      ? 'Manhwa'
-      : item.universe === 'Golden Age' || item.universe === 'Free'
-        ? ''
-        : item.universe;
-  const extra = (key && OFFICIAL_READERS[key]) || [];
-  const all = [...own, ...extra, ...(item.universe === 'Golden Age' || item.universe === 'Free' ? [] : OFFICIAL_READERS.Library!)];
+  const extra = own.length === 0 && (item.universe === 'Marvel' || item.universe === 'DC') ? OFFICIAL_READERS[item.universe] : [];
   const seen = new Set<string>();
-  return all.filter((l) => (seen.has(l.label) ? false : (seen.add(l.label), true))).slice(0, 6);
+  return [...own, ...extra].filter((l) => (seen.has(l.label) ? false : (seen.add(l.label), true))).slice(0, 6);
 }
+
+/** Every title shown is readable: here in the app, or on an official reader. */
+export const isReadable = (item: LibraryItem): boolean => !!item.issues || !!item.bookId || readLinksFor(item).length > 0;
 
 /** Combine the caller's abort signal with a timeout so one slow API never stalls the feed. */
 function withTimeout(signal: AbortSignal | undefined, ms: number): AbortSignal {
@@ -287,7 +264,7 @@ export async function fetchAniList(opts: {
   if (!res.ok) throw new Error(`AniList ${res.status}`);
   const json = (await res.json()) as { data: { Page: { pageInfo: { total: number; hasNextPage: boolean }; media: AlMedia[] } } };
   const p = json.data.Page;
-  return { items: p.media.filter((m) => (m.coverImage.extraLarge || m.coverImage.large) && !/\/default\.(jpg|png)/.test(m.coverImage.large)).map(mapAniList), total: p.pageInfo.total, hasNext: p.pageInfo.hasNextPage };
+  return { items: p.media.filter((m) => (m.coverImage.extraLarge || m.coverImage.large) && !/\/default\.(jpg|png)/.test(m.coverImage.large)).map(mapAniList).filter(isReadable), total: p.pageInfo.total, hasNext: p.pageInfo.hasNextPage };
 }
 
 /* ------------------------------------------------------------------ live: Jikan (MyAnimeList) */
@@ -350,13 +327,8 @@ export async function fetchJikan(opts: { page: number; search?: string; signal?:
 
 /** Manga browse/search: Jikan (deepest catalogue), falling back to AniList if Jikan is busy. */
 export async function fetchMangaLive(opts: { page: number; search?: string; signal?: AbortSignal; kind?: 'Manhwa' }) {
-  if (opts.kind === 'Manhwa') return { ...(await fetchAniList({ ...opts, country: 'KR' })), source: 'AniList' as const };
-  try {
-    return { ...(await fetchJikan(opts)), source: 'MyAnimeList' as const };
-  } catch (e) {
-    if (opts.signal?.aborted) throw e;
-    return { ...(await fetchAniList(opts)), source: 'AniList' as const };
-  }
+  // AniList lists each title's official readers (MANGA Plus, VIZ, WEBTOON…); titles without one are skipped.
+  return { ...(await fetchAniList(opts.kind === 'Manhwa' ? { ...opts, country: 'KR' } : opts)), source: 'AniList' as const };
 }
 
 /* ------------------------------------------------------------------ live: Open Library */

@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { AnimatePresence, motion, type Variants } from 'framer-motion';
-import { Bookmark, ExternalLink, Info, BookmarkCheck, ChevronLeft, ChevronRight, Globe, Star, X } from 'lucide-react';
+import { BookOpen, Bookmark, ExternalLink, BookmarkCheck, ChevronLeft, ChevronRight, Globe, Star, X } from 'lucide-react';
 import { getComicById, UNIVERSE_THEMES } from '@/data/comics';
 import { useVaultStore } from '@/hooks/useVaultStore';
 import { useIsPulled, usePullList } from '@/hooks/usePullList';
@@ -10,6 +10,7 @@ import { useVisibleComics } from '@/hooks/useVisibleComics';
 import { useComicCover } from '@/hooks/useComicCover';
 import { MOTION } from '@/styles/tokens';
 import { OFFICIAL_READERS } from '@/services/library';
+import type { LibraryLink } from '@/types/library';
 import type { ComicIssue } from '@/types/comic';
 
 /**
@@ -71,7 +72,7 @@ export function ComicDetailDrawer() {
 
 function DrawerContent({ comic }: { comic: ComicIssue }) {
   const select = useVaultStore((s) => s.select);
-  const readers = [...(OFFICIAL_READERS[comic.universe] ?? []), ...OFFICIAL_READERS.Library!];
+  const readers = readersFor(comic);
   const visible = useVisibleComics();
   const pulled = useIsPulled(comic.id);
   const toggle = usePullList((s) => s.toggle);
@@ -139,9 +140,15 @@ function DrawerContent({ comic }: { comic: ComicIssue }) {
 
       {/* Actions */}
       <motion.div variants={item} className="relative mt-6 grid grid-cols-2 gap-3">
-        <p className="flex items-center gap-2 rounded-xl border border-white/10 bg-ink-900/50 px-3 py-3 text-xs text-paper/70">
-          <Info className="size-4 shrink-0" style={{ color: comic.theme.glowHex }} /> Copyrighted: details only
-        </p>
+        <a
+          href={readers[0]?.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center justify-center gap-2 rounded-xl py-3 text-center font-heading font-bold text-black transition-transform hover:-translate-y-0.5"
+          style={{ background: comic.theme.glowHex, boxShadow: `4px 4px 0 #000` }}
+        >
+          <BookOpen className="size-4" /> Read
+        </a>
         <button
           type="button"
           onClick={() => toggle(comic.id)}
@@ -174,10 +181,10 @@ function DrawerContent({ comic }: { comic: ComicIssue }) {
         <ReadingOrder comic={comic} />
       </Section>
 
-      <motion.details variants={item} className="group relative mt-7">
+      <motion.details variants={item} className="group relative mt-7" open>
         <summary className="cursor-pointer list-none font-mono text-[11px] tracking-[0.3em] text-paper/50 uppercase hover:text-paper">
           <span className="group-open:hidden">+</span>
-          <span className="hidden group-open:inline">−</span> Official reading options (optional)
+          <span className="hidden group-open:inline">−</span> Read it on
         </summary>
         <ul className="mt-3 flex flex-wrap gap-2">
           {readers.map((l) => (
@@ -248,4 +255,28 @@ function IconBtn({ label, onClick, children }: { label: string; onClick: () => v
       {children}
     </button>
   );
+}
+
+const KINDLE: LibraryLink = { label: 'Kindle & comiXology', url: 'https://www.amazon.com/kindle-dbs/comics-store/home' };
+const DARK_HORSE: LibraryLink = { label: 'Dark Horse Digital', url: 'https://digital.darkhorse.com/' };
+
+/** Official places to read each vault issue, best first. */
+const VAULT_READERS: Record<string, LibraryLink[]> = {
+  'manga-akira-1': [{ label: 'Kodansha', url: 'https://kodansha.us/series/akira/' }, KINDLE],
+  'manga-one-piece-1': [
+    { label: 'MANGA Plus', url: 'https://mangaplus.shueisha.co.jp/titles/100020' },
+    { label: 'VIZ Shonen Jump', url: 'https://www.viz.com/shonenjump/chapters/one-piece' },
+  ],
+  'manga-berserk-1': [DARK_HORSE, { label: 'Young Animal', url: 'https://younganimal.com/series/f68f676b354d4/' }],
+  'manga-monster-1': [{ label: 'VIZ', url: 'https://www.viz.com/monster' }, KINDLE],
+  'euro-blacksad-1': [{ label: 'Europe Comics', url: 'https://www.europecomics.com/' }, KINDLE],
+  'euro-incal-1': [{ label: 'Humanoids', url: 'https://www.humanoids.com/' }, KINDLE],
+  'indie-hellboy-1': [DARK_HORSE, KINDLE],
+  'indie-sin-city': [DARK_HORSE, KINDLE],
+};
+
+function readersFor(comic: ComicIssue): LibraryLink[] {
+  if (VAULT_READERS[comic.id]) return VAULT_READERS[comic.id]!;
+  if (comic.universe === 'Marvel' || comic.universe === 'DC') return OFFICIAL_READERS[comic.universe];
+  return [KINDLE];
 }

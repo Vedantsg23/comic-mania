@@ -599,33 +599,6 @@ export const GLOBAL_COMICS: ComicIssue[] = [
       { pageNumber: 2, caption: 'Stupid, stupid rat creatures!', panelLayout: 'dynamic-diagonal', accentHex: '#15803D' },
     ],
   },
-  {
-    id: 'indie-maus-1',
-    slug: 'maus-my-father-bleeds-history',
-    title: 'Maus',
-    subtitle: 'My Father Bleeds History',
-    issueNumber: 'Vol. 1',
-    universe: 'Indie',
-    publisher: 'Pantheon Books',
-    countryOfOrigin: 'United States',
-    releaseYear: 1986,
-    era: 'Modern Age',
-    rating: 5.0,
-    pages: 160,
-    creators: { writer: 'Art Spiegelman', artist: 'Art Spiegelman' },
-    tags: ['Memoir', 'History', 'Holocaust', 'Literary'],
-    synopsis:
-      'Art Spiegelman interviews his father Vladek about surviving the Holocaust in Poland, depicting Jews as mice and Nazis as cats, while wrestling with their strained present-day relationship.',
-    culturalImpact:
-      'The first graphic novel to win a Pulitzer Prize (Special Award, 1992), proving comics could carry the weight of history.',
-    readingOrderNote: 'Serialized in RAW from 1980; continues in Maus II: And Here My Troubles Began.',
-    theme: { primaryHex: '#D6D3D1', secondaryHex: '#991B1B', glowHex: '#F5F5F4' },
-    coverArt: { imageUrl: '/covers/maus-1.jpg', badgeText: 'PULITZER PRIZE', foilEffect: 'vintage-paper' },
-    previewPages: [
-      { pageNumber: 1, caption: 'Rego Park, N.Y., 1958.', panelLayout: 'grid-4', accentHex: '#D6D3D1' },
-      { pageNumber: 2, caption: 'Poland, 1935. A story told at the kitchen table.', panelLayout: 'splash', accentHex: '#991B1B' },
-    ],
-  },
 ];
 
 /** Universe-level theming. Drives CSS variables, 3D ambient light colour and filter pills. */
