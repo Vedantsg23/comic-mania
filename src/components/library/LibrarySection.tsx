@@ -46,6 +46,20 @@ export function LibrarySection() {
     return () => ctrl.abort();
   }, []);
 
+  // Deep links: #library scrolls here, #read/<series-id> opens a public-domain series.
+  useEffect(() => {
+    if (!bundled) return;
+    const hash = decodeURIComponent(window.location.hash);
+    if (!hash.startsWith('#library') && !hash.startsWith('#read/')) return;
+    const t = window.setTimeout(() => {
+      document.getElementById('library')?.scrollIntoView();
+      const id = hash.startsWith('#read/') ? hash.slice(6) : '';
+      const hit = id && bundled.free.find((s) => s.id === id || s.id === `pd-${id}`);
+      if (hit) open(hit);
+    }, 400);
+    return () => window.clearTimeout(t);
+  }, [bundled, open]);
+
   // Infinite scroll.
   const loadMoreRef = useRef(feed.loadMore);
   loadMoreRef.current = feed.loadMore;
