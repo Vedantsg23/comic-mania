@@ -1,0 +1,297 @@
+@import 'tailwindcss';
+
+/* =====================================================================
+   COMIC MANIA: design tokens
+   Tailwind v4 is configured CSS-first: everything in @theme becomes a
+   utility (bg-ink-900, text-accent, font-display, shadow-glow...).
+   The accent tokens point at runtime CSS variables so switching
+   universe re-themes every utility without a re-render.
+   ===================================================================== */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Typography */
+  --font-display: 'Bangers', 'Impact', 'Arial Black', system-ui, sans-serif;
+  --font-heading: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Obsidian / ink surfaces */
+  --color-ink-950: #050507;
+  --color-ink-900: #07070a;
+  --color-ink-850: #0b0b10;
+  --color-ink-800: #101017;
+  --color-ink-700: #181822;
+  --color-ink-600: #242432;
+  --color-ink-500: #34344a;
+  --color-paper: #fff5e1;
+  --color-paper-dim: #d9cfbb;
+  --color-newsprint: #e9e2d0;
+
+  /* Universe palette */
+  --color-marvel: #e23636;
+  --color-dc: #2563eb;
+  --color-manga: #f97316;
+  --color-euro: #06b6d4;
+  --color-indie: #eab308;
+  --color-vault: #f43f5e;
+
+  /* Live accent (driven by useUniverseTheme) */
+  --color-accent: var(--cm-accent);
+  --color-accent-soft: var(--cm-accent-soft);
+  --color-accent-active: var(--cm-active-accent);
+
+  /* Motion */
+  --ease-snap: cubic-bezier(0.2, 0.9, 0.1, 1);
+  --ease-cinematic: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Depth */
+  --shadow-glow: 0 0 0 1px color-mix(in oklab, var(--cm-accent) 40%, transparent),
+    0 10px 40px -10px color-mix(in oklab, var(--cm-accent) 60%, transparent);
+  --shadow-panel: 6px 6px 0 0 #000;
+  --shadow-slab: 0 30px 60px -20px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(255 255 255 / 0.06);
+
+  --radius-slab: 0.375rem;
+
+  --animate-halftone-drift: halftone-drift 18s linear infinite;
+  --animate-speedlines: speedlines 0.9s linear infinite;
+  --animate-flicker: flicker 4s steps(1) infinite;
+
+  @keyframes halftone-drift {
+    from { background-position: 0 0; }
+    to { background-position: 120px 60px; }
+  }
+  @keyframes speedlines {
+    from { transform: translateX(-30%); }
+    to { transform: translateX(30%); }
+  }
+  @keyframes flicker {
+    0%, 92%, 100% { opacity: 1; }
+    93% { opacity: 0.55; }
+    95% { opacity: 0.9; }
+  }
+}
+
+/* =====================================================================
+   Runtime theme variables
+   data-universe on <html> is set by useUniverseTheme. Values are also
+   written inline from JS so per-comic glow (--cm-active-accent) can
+   override the universe accent while an issue is focused.
+   ===================================================================== */
+:root {
+  --cm-accent: #f43f5e;
+  --cm-accent-soft: #7c3aed;
+  --cm-active-accent: var(--cm-accent);
+  --cm-accent-rgb: 244 63 94;
+  --cm-bg: var(--color-ink-900);
+  --cm-grain-opacity: 0.07;
+  --cm-halftone-opacity: 0.09;
+  --cm-glass-bg: rgb(14 14 20 / 0.55);
+  --cm-glass-border: rgb(255 255 255 / 0.08);
+  --cm-nav-h: 4.5rem;
+  color-scheme: dark;
+}
+
+/* Static fallbacks so the theme is correct before JS hydrates */
+:root[data-universe='Marvel']   { --cm-accent: #e23636; --cm-accent-soft: #f59e0b; --cm-accent-rgb: 226 54 54; }
+:root[data-universe='DC']       { --cm-accent: #2563eb; --cm-accent-soft: #38bdf8; --cm-accent-rgb: 37 99 235; }
+:root[data-universe='Manga']    { --cm-accent: #f97316; --cm-accent-soft: #ef4444; --cm-accent-rgb: 249 115 22; }
+:root[data-universe='European'] { --cm-accent: #06b6d4; --cm-accent-soft: #ec4899; --cm-accent-rgb: 6 182 212; }
+:root[data-universe='Indie']    { --cm-accent: #eab308; --cm-accent-soft: #f472b6; --cm-accent-rgb: 234 179 8; }
+
+/* Smoothly cross-fade registered colour properties when the universe changes */
+@property --cm-accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f43f5e;
+}
+@property --cm-accent-soft {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #7c3aed;
+}
+:root {
+  transition:
+    --cm-accent 700ms var(--ease-cinematic),
+    --cm-accent-soft 700ms var(--ease-cinematic);
+}
+
+/* =====================================================================
+   Base
+   ===================================================================== */
+@layer base {
+  html {
+    background: var(--cm-bg);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply min-h-dvh bg-ink-900 font-sans text-paper;
+    overflow-x: hidden;
+  }
+  ::selection {
+    background: var(--cm-accent);
+    color: #000;
+  }
+  :focus-visible {
+    outline: 2px solid var(--cm-accent);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+  /* Custom scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--cm-accent) 55%, #222) transparent;
+  }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--cm-accent) 55%, #222);
+    border-radius: 999px;
+  }
+}
+
+/* Lenis recommended styles */
+html.lenis,
+html.lenis body { height: auto; }
+.lenis:not(.lenis-autoToggle).lenis-stopped { overflow: clip; }
+.lenis [data-lenis-prevent],
+.lenis [data-lenis-prevent-wheel],
+.lenis [data-lenis-prevent-touch] { overscroll-behavior: contain; }
+.lenis.lenis-smooth iframe { pointer-events: none; }
+
+/* =====================================================================
+   Comic utilities
+   ===================================================================== */
+@utility font-comic {
+  font-family: var(--font-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Big headline: ink outline + offset print shadow */
+@utility text-ink-stroke {
+  -webkit-text-stroke: 2px #000;
+  paint-order: stroke fill;
+  text-shadow: 4px 4px 0 #000;
+}
+@utility text-accent-shadow {
+  text-shadow:
+    3px 3px 0 #000,
+    6px 6px 0 var(--cm-accent);
+}
+
+/* Halftone dot field (use on an absolutely positioned layer) */
+@utility halftone {
+  background-image: radial-gradient(circle at center, rgb(255 255 255 / 0.9) 0 1.1px, transparent 1.6px);
+  background-size: 7px 7px;
+  opacity: var(--cm-halftone-opacity);
+  mix-blend-mode: overlay;
+}
+@utility halftone-accent {
+  background-image: radial-gradient(circle at center, var(--cm-accent) 0 1.3px, transparent 1.9px);
+  background-size: 9px 9px;
+  -webkit-mask-image: radial-gradient(ellipse at 70% 30%, #000 0%, transparent 70%);
+  mask-image: radial-gradient(ellipse at 70% 30%, #000 0%, transparent 70%);
+}
+
+/* Glassmorphic panels */
+@utility glass {
+  background: var(--cm-glass-bg);
+  border: 1px solid var(--cm-glass-border);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+@utility glass-accent {
+  background:
+    linear-gradient(135deg, color-mix(in oklab, var(--cm-active-accent) 18%, transparent), transparent 60%),
+    var(--cm-glass-bg);
+  border: 1px solid color-mix(in oklab, var(--cm-active-accent) 35%, transparent);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+}
+
+/* Hard-edged comic panel frame */
+@utility panel-frame {
+  border: 3px solid #000;
+  box-shadow: var(--shadow-panel);
+  background: var(--color-ink-800);
+}
+
+/* Diagonal speed lines */
+@utility speedlines {
+  background-image: repeating-linear-gradient(
+    100deg,
+    transparent 0 22px,
+    color-mix(in oklab, var(--cm-accent) 35%, transparent) 22px 23px
+  );
+}
+
+/* =====================================================================
+   Global atmosphere layers (rendered once in App)
+   ===================================================================== */
+.cm-grain {
+  position: fixed;
+  inset: -50%;
+  z-index: 60;
+  pointer-events: none;
+  opacity: var(--cm-grain-opacity);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  animation: cm-grain 1.2s steps(6) infinite;
+}
+@keyframes cm-grain {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-3%, 2%); }
+  40% { transform: translate(2%, -3%); }
+  60% { transform: translate(-2%, -1%); }
+  80% { transform: translate(3%, 3%); }
+  100% { transform: translate(0, 0); }
+}
+
+.cm-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 59;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 40%, transparent 55%, rgb(0 0 0 / 0.65) 100%);
+}
+
+.cm-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 50% at 15% 10%, color-mix(in oklab, var(--cm-accent) 22%, transparent), transparent 70%),
+    radial-gradient(50% 45% at 90% 85%, color-mix(in oklab, var(--cm-accent-soft) 18%, transparent), transparent 70%),
+    var(--color-ink-900);
+}
+
+/* =====================================================================
+   Accessibility and performance
+   ===================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .cm-grain { animation: none; }
+}
+
+/* Low-power mode (set by usePerformanceTier) trims expensive layers */
+:root[data-perf='low'] {
+  --cm-grain-opacity: 0;
+}
+:root[data-perf='low'] .glass,
+:root[data-perf='low'] .glass-accent {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgb(14 14 20 / 0.92);
+}
