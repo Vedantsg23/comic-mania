@@ -13,7 +13,7 @@
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vite.dev/)
 
-### [🚀 Live demo: LIVE_URL](LIVE_URL)
+### [🚀 Live demo: comic-mania.vercel.app](https://comic-mania.vercel.app)
 
 [Animations](#animations) · [Features](#features) · [Architecture](#architecture) · [Getting started](#getting-started)
 
@@ -226,7 +226,7 @@ Drop images into `public/covers/` using the filenames in `comics.ts` (for exampl
 
 ## Deployment
 
-Deployed on Vercel from `main` (Vite preset: `npm run build`, output `dist/`). Every push to `main` redeploys.
+Live at **https://comic-mania.vercel.app**, deployed on Vercel from `main` (Vite preset: `npm run build`, output `dist/`). Every push to `main` redeploys.
 
 ## Roadmap
 
