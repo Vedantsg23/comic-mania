@@ -4,7 +4,7 @@
 
 ### A 3D global comic discovery vault
 
-**Fly through a WebGL multiverse, browse Marvel, DC, manga, manhwa, European bande dessinée and indie comics in an interactive 3D archive, and read 770+ complete Golden Age comics cover to cover.**
+**Fly through a WebGL multiverse, browse Marvel, DC, manga, manhwa, European bande dessinée and indie comics in an interactive 3D archive, and read 1,788 complete comics, manga volumes and novels right in the browser.**
 
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -27,7 +27,7 @@
 
 Comic Mania turns a flat comic catalogue into a tactile, cinematic 3D experience. A scroll-driven camera flies like a superhero along a spline through a halftone skyline of floating comic panels, then lands in a spatial vault where every issue is a physical slab you can drag, tilt, focus and open.
 
-Below the vault sits **the Library**: a searchable catalogue with real cover art that streams from public APIs (MyAnimeList, AniList, Open Library) for well over 100,000 browsable titles, plus **774 complete public-domain Golden Age issues (41,595 pages)** you can read page by page right in the app.
+Below the vault sits **the Library**: a searchable catalogue with real cover art that streams from public APIs (MyAnimeList, AniList, Open Library) for well over 100,000 browsable titles, plus **1,788 titles you can read in full in the app**: 1,227 public-domain Golden Age comic issues, 88 volumes and chapters of free-licensed manga and webcomics, and 473 classic novels (67,343 comic pages in total).
 
 It is built as a portfolio piece: strongly typed data, a CSS-variable theme engine shared by the DOM and WebGL, performance tiers for low-end devices, and a legal-first content policy (metadata and official links for licensed work, full pages only for public-domain comics).
 
@@ -35,14 +35,16 @@ It is built as a portfolio piece: strongly typed data, a CSS-variable theme engi
 
 | | What you get | Source |
 | :-- | :-- | :-- |
-| 📚 | **Read free**: 19 Golden Age series, 774 complete issues, 41,595 pages, readable in-app (single page, two-page spread or vertical scroll, zoom, swipe, keyboard, saved progress, next-issue) | Public-domain scans streamed from the [Internet Archive](https://archive.org) |
+| 📚 | **Golden Age comics**: 32 series, 1,227 complete issues, readable in-app (single page, two-page spread or vertical scroll, zoom 100–300 %, drag to pan, swipe, keyboard, saved progress, next issue) | Public-domain scans streamed from the [Internet Archive](https://archive.org) |
+| 🎌 | **Free manga and webcomics**: *Give My Regards to Black Jack* (13 volumes, released for free reuse by Shuho Sato), *Pepper&Carrot* (39 episodes, CC BY), *Twokinds* (34 chapters, CC BY-NC-SA), *Diesel Sweeties* (CC BY-NC) | [Internet Archive](https://archive.org), [peppercarrot.com](https://www.peppercarrot.com) |
+| 📖 | **473 classic novels** in a book reader with chapters, contents, font size, dark / sepia / light themes and saved place: *Frankenstein*, *Dracula*, *Sherlock Holmes*, *Pride and Prejudice*, *Moby Dick*, Verne, Wells, Dickens, Twain… | [Project Gutenberg](https://www.gutenberg.org), served through a cached Vercel function |
 | 🍥 | **Manga, manhwa and manhua**: 450 bundled titles with covers, scores, genres and synopses, then endless live browsing and search | [AniList](https://anilist.co), [MyAnimeList](https://myanimelist.net) via [Jikan](https://jikan.moe) |
 | 🦸 | **Marvel, DC, European and indie** graphic novels with covers, creators and descriptions, plus endless live browsing | [Open Library](https://openlibrary.org) |
 | 🔗 | **Where to read**: every licensed title links to official readers (MANGA Plus, VIZ, WEBTOON, Marvel Unlimited, DC Universe Infinite, Libby, Hoopla) | Publisher sites |
 
-Golden Age series included: Daredevil Comics, Silver Streak Comics, Crime Does Not Pay, Cat-Man Comics, Amazing-Man Comics, Hit Comics, Crack Comics, Smash Comics, Police Comics, Feature Comics, National Comics, Black Terror, Shocking Mystery Cases, Startling Terror Tales, Dark Mysteries, Mister Mystery, Web of Mystery, Captain Science and Atomic War!
+Golden Age series included: Daredevil Comics, Silver Streak Comics, Boy Comics, Crime Does Not Pay, Crime and Punishment, Cat-Man Comics, Amazing-Man Comics, Hit Comics, Crack Comics, Smash Comics, Police Comics, Plastic Man, Feature Comics, Doll Man, National Comics, Military Comics, Modern Comics, Blackhawk, Kid Eternity, Blue Bolt, Target Comics, Black Terror, Web of Evil, Shocking Mystery Cases, Startling Terror Tales, Dark Mysteries, Mister Mystery, Web of Mystery, Journey into Fear, Tales of Horror, Captain Science and Atomic War!
 
-The snapshot is rebuilt with `npm run catalog` (`scripts/fetch-catalog.mjs` and `scripts/fetch-public-domain.py`).
+The snapshot is rebuilt with `npm run catalog` (`scripts/fetch-catalog.mjs`, `fetch-public-domain.py`, `fetch-open-comics.py`, `fetch-books.py`). Deep links: `/#library` and `/#read/<series>` (for example `/#read/daredevil-comics`).
 
 ## Animations
 
@@ -94,7 +96,8 @@ Every issue sorted by year with layered GSAP `scrub` parallax: giant year numera
 | 🎨 | **Universe theming** | `All`, `Marvel`, `DC`, `Manga`, `Euro BD`, `Indie` re-tint CSS tokens, ambient lights, fog and bloom together in about 700 ms. Hovering an issue lends its own glow to the scene. |
 | 📖 | **Page-flip reader** | Glassmorphic detail drawer with creators, cultural impact and reading order, plus a 3D page-turn preview with zoom. |
 | 📚 | **The Library** | Tabs for Read free, Everything, Manga, Manhwa, Marvel, DC, European and Indie; genre filter, four sort orders, infinite scroll and live API search. |
-| 📰 | **Full-issue reader** | Complete public-domain comics with page prefetching, spreads, vertical scroll, zoom, swipe and per-issue progress saved locally. |
+| 📰 | **Full-issue reader** | Complete comics and manga with page prefetching, spreads, vertical scroll, zoom in/out (buttons, `+`/`−`, Ctrl+scroll, double-click, drag to pan), swipe and per-issue progress. |
+| 📖 | **Book reader** | Novels split into chapters with a contents panel, adjustable text size, three reading themes and saved place. |
 | 🔖 | **My Pull List** | Bookmarks for vault issues and Library titles, persisted to `localStorage`, with read/unread state. |
 | 🔎 | **Instant search** | Accent-insensitive search over titles, creators, publishers, years and tags (`moebius` finds *Mœbius*). |
 | 🖼️ | **Real covers** | Published covers hotlinked from Open Library and AniList on the 3D slabs and in the DOM, with a seeded procedural halftone cover as fallback. |
@@ -130,6 +133,7 @@ Zustand stores
 
 ```text
 comic-mania/
+├── api/                             # Vercel functions: book.js (novel text), img.js (cover proxy)
 ├── scripts/                         # npm run catalog: snapshot builders
 ├── public/
 │   ├── covers/                      # Optional cover images (procedural fallback if missing)
@@ -156,14 +160,17 @@ comic-mania/
 │   │   │   ├── LibrarySection.tsx       # Tabs, search, genre/sort, infinite grid, legal reading links
 │   │   │   ├── useLibraryFeed.ts        # Bundled snapshot first, then live API pages
 │   │   │   ├── LibraryDrawer.tsx        # Title details, official links, issue list with progress
-│   │   │   ├── IssueReader.tsx          # Full public-domain issue reader (page / spread / scroll)
+│   │   │   ├── IssueReader.tsx          # Comic / manga reader (page / spread / scroll, zoom, pan)
+│   │   │   ├── BookReader.tsx           # Novel reader (chapters, contents, themes, font size)
 │   │   │   └── Cover.tsx                # Lazy cover with typographic fallback
 │   │   └── layout/
 │   │       └── SmoothScrollProvider.tsx # Lenis + GSAP ticker + ScrollTrigger sync
 │   ├── data/
 │   │   ├── comics.ts                # 22 curated issues, universe themes, query helpers
 │   │   ├── catalog.json             # 554-title snapshot (AniList + Open Library)
-│   │   ├── publicDomain.json        # 774 readable Golden Age issues (Internet Archive)
+│   │   ├── publicDomain.json        # 1,227 readable Golden Age issues (Internet Archive)
+│   │   ├── openComics.json          # Free-licensed manga and webcomics
+│   │   ├── books.json               # 473 public-domain novels (Project Gutenberg)
 │   │   └── coverOverrides.json      # Real covers for the curated vault issues
 │   ├── hooks/
 │   │   ├── usePullList.ts           # Persistent bookmarks (zustand/persist)
@@ -196,7 +203,7 @@ comic-mania/
 
 ## Dataset
 
-`src/data/catalog.json` (554 titles), `src/data/publicDomain.json` (774 issues) and `src/data/coverOverrides.json` are generated snapshots. `src/data/comics.ts` ships the 22 landmark issues in the 3D vault:
+`src/data/catalog.json` (554 titles), `src/data/publicDomain.json` (1,227 issues), `src/data/openComics.json` (88 parts), `src/data/books.json` (473 novels) and `src/data/coverOverrides.json` are generated snapshots. `src/data/comics.ts` ships the 22 landmark issues in the 3D vault:
 
 | Universe | Issues |
 | :-- | :-- |
@@ -229,7 +236,7 @@ npm run dev        # http://localhost:5173
 
 ### Live data
 
-No API keys are needed. The Library calls AniList, Jikan and Open Library from the browser (all CORS-enabled) and streams public-domain pages from archive.org. Set `VITE_USE_COVER_IMAGES=false` to force procedural covers on the 3D slabs.
+No API keys are needed. The Library calls AniList, Jikan and Open Library from the browser (all CORS-enabled) and streams comic pages from archive.org. Two small Vercel functions live in `api/`: `book.js` (Gutenberg text, CDN-cached) and `img.js` (a CORS image proxy so the 3D covers can use real artwork); `vite dev` and `vite preview` serve them locally too. Set `VITE_USE_COVER_IMAGES=false` to force procedural covers on the 3D slabs.
 
 ## Performance and accessibility
 
@@ -260,12 +267,12 @@ Live at **https://comic-mania.vercel.app**, deployed on Vercel from `main` (Vite
 - [x] 3D vault with drag inertia, hover tilt, focus camera and universe filtering
 - [x] Detail drawer, page-flip reader, Pull List and parallax timeline
 - [x] Real cover art (Open Library / AniList)
-- [x] Library with live catalogue APIs and 774 complete public-domain issues
+- [x] Library with live catalogue APIs and 1,788 titles readable in full
 - [ ] Shareable deep links (`/issue/:slug`)
 
 ## Credits and disclaimer
 
-Comic titles, characters and publisher names belong to their respective owners and are referenced here for educational and portfolio purposes only. This project is not affiliated with or endorsed by Marvel, DC, Kodansha, Shueisha, Hakusensha, Shogakukan, Casterman, Dargaud, Les Humanoïdes Associés, Image, Dark Horse, Pantheon or Cartoon Books. Cover art is hotlinked from Open Library, AniList and MyAnimeList and is not stored in this repository. Full pages are shown only for public-domain comics hosted by the Internet Archive; licensed titles link to official readers.
+Comic titles, characters and publisher names belong to their respective owners and are referenced here for educational and portfolio purposes only. This project is not affiliated with or endorsed by Marvel, DC, Kodansha, Shueisha, Hakusensha, Shogakukan, Casterman, Dargaud, Les Humanoïdes Associés, Image, Dark Horse, Pantheon or Cartoon Books. Cover art is hotlinked from Open Library, AniList and MyAnimeList and is not stored in this repository. Full pages are shown only for public-domain comics hosted by the Internet Archive, Creative Commons or freely licensed webcomics (Pepper&Carrot, Black Jack ni Yoroshiku, Twokinds, Diesel Sweeties) and public-domain novels from Project Gutenberg; licensed titles link to official readers.
 
 ## License
 

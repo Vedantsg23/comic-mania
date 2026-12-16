@@ -6,7 +6,7 @@ import { useVaultStore } from '@/hooks/useVaultStore';
 import { useLibraryStore } from '@/hooks/useLibraryStore';
 import { fetchLiveTotals } from '@/services/library';
 import { MOTION } from '@/styles/tokens';
-import type { LibraryItem, LibrarySort, LibraryTab } from '@/types/library';
+import type { FreeFilter, LibraryItem, LibrarySort, LibraryTab } from '@/types/library';
 import { Cover } from './Cover';
 import { useBundled, useLibraryFeed } from './useLibraryFeed';
 
@@ -21,6 +21,13 @@ const TABS: { id: LibraryTab; label: string }[] = [
   { id: 'Indie', label: 'Indie' },
 ];
 
+const FREE: { id: FreeFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'comics', label: 'Golden Age comics' },
+  { id: 'manga', label: 'Manga & webcomics' },
+  { id: 'novels', label: 'Novels' },
+];
+
 const SORTS: { id: LibrarySort; label: string }[] = [
   { id: 'popular', label: 'Most popular' },
   { id: 'score', label: 'Top rated' },
@@ -33,10 +40,10 @@ const fmt = (n: number) => n.toLocaleString('en-US');
 /** The Library: thousands of titles with real covers, plus complete public-domain issues readable in-app. */
 export function LibrarySection() {
   const bundled = useBundled();
-  const { tab, setTab, genre, setGenre, sort, setSort, open } = useLibraryStore();
+  const { tab, setTab, free, setFree, genre, setGenre, sort, setSort, open } = useLibraryStore();
   const query = useVaultStore((s) => s.query);
   const setQuery = useVaultStore((s) => s.setQuery);
-  const feed = useLibraryFeed(bundled, tab, query, genre, sort);
+  const feed = useLibraryFeed(bundled, tab, query, genre, sort, free);
   const sentinel = useRef<HTMLDivElement>(null);
   const [totals, setTotals] = useState<{ manga: number; western: number } | null>(null);
 
@@ -83,13 +90,13 @@ export function LibrarySection() {
               Read <span className="text-accent">everything</span>
             </h2>
             <p className="mt-3 max-w-xl text-paper/70">
-              Complete Golden Age comics you can read cover to cover right here, plus the world's manga, manhwa and graphic novels with
-              links to where to read them legally.
+              Over a thousand complete comics, manga volumes and novels you can read right here, plus the world's manga, manhwa and graphic
+              novels with links to where to read them legally.
             </p>
           </div>
           <dl className="grid grid-cols-3 gap-3 text-center sm:gap-5">
-            <Stat value={bundled ? fmt(bundled.issueCount) : '…'} label="full issues to read" icon={<BookOpen className="size-4" />} />
-            <Stat value={bundled ? fmt(bundled.pageCount) : '…'} label="pages in-app" icon={<Sparkles className="size-4" />} />
+            <Stat value={bundled ? fmt(bundled.readableCount) : '…'} label="readable in-app" icon={<BookOpen className="size-4" />} />
+            <Stat value={bundled ? fmt(bundled.pageCount) : '…'} label="comic pages" icon={<Sparkles className="size-4" />} />
             <Stat value={totals ? fmt(browsable) : '…'} label="titles to browse" icon={<Globe2 className="size-4" />} />
           </dl>
         </div>
@@ -112,6 +119,21 @@ export function LibrarySection() {
               ))}
             </div>
           </LayoutGroup>
+          {tab === 'free' && (
+            <div className="mt-2 flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Free titles">
+              {FREE.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={free === f.id}
+                  onClick={() => setFree(f.id)}
+                  className={clsx('shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition-colors', free === f.id ? 'border-accent text-accent' : 'border-white/10 text-paper/60 hover:text-paper')}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="mt-3 flex flex-wrap gap-2">
             <label className="relative min-w-[200px] flex-1">
               <span className="sr-only">Search the library</span>
@@ -119,7 +141,7 @@ export function LibrarySection() {
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={tab === 'free' ? 'Search Golden Age series…' : 'Search titles, authors, genres…'}
+                placeholder={tab === 'free' ? 'Search free comics, manga and novels…' : 'Search titles, authors, genres…'}
                 className="w-full rounded-full border border-white/10 bg-ink-800/80 py-2 pr-9 pl-9 text-sm placeholder:text-paper/40 focus:border-accent focus:outline-none"
               />
               {query && (
@@ -149,7 +171,7 @@ export function LibrarySection() {
         <p className="mt-5 font-mono text-[11px] tracking-widest text-paper/50 uppercase" aria-live="polite">
           {feed.items.length} shown
           {feed.liveTotal > 0 && ` · ${fmt(feed.liveTotal)} more on ${feed.liveSources.join(' + ')}`}
-          {tab === 'free' && bundled && ` · ${bundled.free.length} series · public domain via Internet Archive`}
+          {tab === 'free' && bundled && ` · ${fmt(bundled.issueCount)} comic issues & manga parts + ${fmt(bundled.bookCount)} novels, all free`}
         </p>
 
         {/* Grid */}
@@ -207,8 +229,10 @@ function Stat({ value, label, icon }: { value: string; label: string; icon: Reac
 }
 
 function Card({ item, index, onOpen }: { item: LibraryItem; index: number; onOpen: () => void }) {
-  const sub = item.issues
-    ? `${item.issues.length} issues · ${item.years ?? ''}`
+  const sub = item.bookId
+    ? item.creators.join(', ') || 'Novel'
+    : item.issues
+    ? `${item.issues.length} ${item.kind === 'Golden Age' ? 'issues' : 'parts'} · ${item.years ?? ''}`
     : [item.kind === 'Graphic novel' ? item.universe : item.kind, item.year].filter(Boolean).join(' · ');
   return (
     <motion.li
@@ -221,8 +245,10 @@ function Card({ item, index, onOpen }: { item: LibraryItem; index: number; onOpe
       <button type="button" onClick={onOpen} className="group block w-full text-left" aria-label={`${item.title}, ${sub}`}>
         <div className="relative">
           <Cover src={item.cover} title={item.title} color={item.color} className="aspect-[2/3] w-full rounded-xl shadow-slab ring-1 ring-white/10 transition duration-300 group-hover:-translate-y-1 group-hover:ring-accent" />
-          {item.issues ? (
-            <span className="absolute top-2 left-2 rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold tracking-wider text-ink-950 uppercase">Read free</span>
+          {item.issues || item.bookId ? (
+            <span className="absolute top-2 left-2 rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold tracking-wider text-ink-950 uppercase">
+              {item.bookId ? 'Novel' : item.kind === 'Golden Age' ? 'Read free' : item.kind}
+            </span>
           ) : item.score ? (
             <span className="absolute top-2 right-2 rounded-full bg-ink-950/80 px-2 py-0.5 font-mono text-[10px] text-paper backdrop-blur">★ {item.score}</span>
           ) : null}

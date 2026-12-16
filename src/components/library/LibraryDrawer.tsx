@@ -4,7 +4,7 @@ import { Bookmark, BookmarkCheck, BookOpen, ExternalLink, X } from 'lucide-react
 import clsx from 'clsx';
 import { useLibraryStore, useReadingProgress } from '@/hooks/useLibraryStore';
 import { useIsPulled, usePullList } from '@/hooks/usePullList';
-import { archiveCover, fetchOpenLibraryDescription, readLinksFor } from '@/services/library';
+import { fetchOpenLibraryDescription, issueCover, issueLabel, readLinksFor } from '@/services/library';
 import { MOTION } from '@/styles/tokens';
 import type { LibraryItem } from '@/types/library';
 import { Cover } from './Cover';
@@ -14,6 +14,7 @@ const SOURCE_LABEL: Record<LibraryItem['source'], string> = {
   jikan: 'MyAnimeList',
   openlibrary: 'Open Library',
   archive: 'Internet Archive',
+  gutenberg: 'Project Gutenberg',
 };
 
 /** Detail panel for any Library title: metadata, official reading links, or the in-app issue list. */
@@ -57,6 +58,7 @@ function Body({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
   const pulled = useIsPulled(item.id);
   const toggle = usePullList((s) => s.toggle);
   const read = useLibraryStore((s) => s.read);
+  const readBook = useLibraryStore((s) => s.readBook);
   const progress = useReadingProgress((s) => s.pages);
   const [synopsis, setSynopsis] = useState(item.synopsis);
   const [expanded, setExpanded] = useState(false);
@@ -74,6 +76,7 @@ function Body({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
   const links = readLinksFor(item);
   const facts = [
     item.kind !== 'Golden Age' ? item.kind : 'Golden Age · public domain',
+    item.license && item.kind !== 'Golden Age' ? item.license : null,
     item.years ?? item.year,
     item.publisher,
     item.status ? item.status.replace(/_/g, ' ').toLowerCase() : null,
@@ -82,7 +85,12 @@ function Body({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
     item.pages ? `${item.pages.toLocaleString()} pages` : null,
   ].filter(Boolean) as (string | number)[];
 
-  const lastIssue = item.issues?.findIndex((i) => progress[i.id] !== undefined) ?? -1;
+  const pKey = (i: { id: string; sub?: string; start?: number }) => `${i.id}:${i.sub ?? ''}:${i.start ?? 0}`;
+  let lastIssue = -1;
+  item.issues?.forEach((i, idx) => {
+    if (progress[pKey(i)] !== undefined) lastIssue = idx;
+  });
+  const bookChapter = item.bookId ? progress[`book-${item.bookId}`] : undefined;
 
   return (
     <>
@@ -96,7 +104,7 @@ function Body({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
             <button type="button" aria-label="Close" onClick={onClose} className="float-right rounded-full border border-white/15 bg-ink-950/40 p-2 hover:border-accent">
               <X className="size-4" />
             </button>
-            <p className="font-mono text-[11px] tracking-widest text-accent uppercase">{item.universe === 'Golden Age' ? 'Read free' : item.universe}</p>
+            <p className="font-mono text-[11px] tracking-widest text-accent uppercase">{item.universe === 'Golden Age' || item.universe === 'Free' ? 'Read free' : item.universe}</p>
             <h2 className="mt-1 font-comic text-4xl leading-[0.95] text-paper">{item.title}</h2>
             {item.altTitle && <p className="mt-1 text-sm text-paper/60">{item.altTitle}</p>}
             {item.creators.length > 0 && <p className="mt-2 text-sm text-paper/80">{item.creators.join(', ')}</p>}
@@ -113,13 +121,21 @@ function Body({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
       </div>
 
       <div className="flex gap-2 px-5">
-        {item.issues ? (
+        {item.bookId ? (
+          <button
+            type="button"
+            onClick={() => readBook(item)}
+            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent py-3 font-bold text-ink-950 transition hover:brightness-110"
+          >
+            <BookOpen className="size-5" /> {bookChapter !== undefined ? 'Continue reading' : 'Read the book'}
+          </button>
+        ) : item.issues ? (
           <button
             type="button"
             onClick={() => read(item, Math.max(0, lastIssue))}
             className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent py-3 font-bold text-ink-950 transition hover:brightness-110"
           >
-            <BookOpen className="size-5" /> {lastIssue >= 0 ? `Continue #${item.issues[lastIssue]!.number}` : `Read #${item.issues[0]!.number}`}
+            <BookOpen className="size-5" /> {lastIssue >= 0 ? `Continue ${issueLabel(item.issues[lastIssue]!)}` : `Read ${issueLabel(item.issues[0]!)}`}
           </button>
         ) : (
           links[0] && (
@@ -162,16 +178,16 @@ function Body({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
       {item.issues && (
         <div className="px-5 pt-6">
           <h3 className="font-mono text-xs tracking-[0.3em] text-paper/50 uppercase">
-            {item.issues.length} complete issues · every page
+            {item.issues.length} complete {item.kind === 'Golden Age' ? 'issues' : 'parts'} · every page
           </h3>
           <ul className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4">
             {item.issues.map((iss, idx) => {
-              const at = progress[iss.id];
+              const at = progress[pKey(iss)];
               return (
-                <li key={iss.id}>
+                <li key={pKey(iss)}>
                   <button type="button" onClick={() => read(item, idx)} className="group block w-full text-left">
-                    <Cover src={archiveCover(iss.id)} title={`#${iss.number}`} className="aspect-[2/3] w-full rounded-lg ring-1 ring-white/10 transition group-hover:ring-accent" />
-                    <p className="mt-1 text-xs font-semibold text-paper group-hover:text-accent">#{iss.number}</p>
+                    <Cover src={issueCover(iss)} title={issueLabel(iss)} className="aspect-[2/3] w-full rounded-lg ring-1 ring-white/10 transition group-hover:ring-accent" />
+                    <p className="mt-1 truncate text-xs font-semibold text-paper group-hover:text-accent">{issueLabel(iss)}</p>
                     <p className="text-[10px] text-paper/50">
                       {iss.pages} pages{at !== undefined ? ` · p.${at + 1}` : ''}
                     </p>
@@ -190,7 +206,7 @@ function Body({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
 
       {links.length > 0 && (
         <div className="px-5 pt-6">
-          <h3 className="font-mono text-xs tracking-[0.3em] text-paper/50 uppercase">{item.issues ? 'Source' : 'Where to read'}</h3>
+          <h3 className="font-mono text-xs tracking-[0.3em] text-paper/50 uppercase">{item.issues || item.bookId ? 'Source' : 'Where to read'}</h3>
           <ul className="mt-3 grid gap-2 sm:grid-cols-2">
             {links.map((l) => (
               <li key={l.url}>
@@ -210,9 +226,13 @@ function Body({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
           {SOURCE_LABEL[item.source]}
         </a>
         .{' '}
-        {item.issues
-          ? 'These Golden Age issues are in the public domain; scans are streamed from the Internet Archive.'
-          : 'Comic Mania links only to official and licensed readers.'}
+        {item.bookId
+          ? 'This novel is in the public domain in the US; the text comes from Project Gutenberg.'
+          : item.kind === 'Golden Age'
+            ? 'These Golden Age issues are in the public domain; scans are streamed from the Internet Archive.'
+            : item.license
+              ? <>Shared by its creator under <a href={item.licenseUrl} target="_blank" rel="noreferrer" className="underline hover:text-accent">{item.license}</a>.</>
+              : 'Comic Mania links only to official and licensed readers.'}
       </p>
     </>
   );

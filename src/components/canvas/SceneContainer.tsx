@@ -1,5 +1,5 @@
 import { Suspense, useRef, useState, type ReactNode } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { advance, Canvas } from '@react-three/fiber';
 import { PerformanceMonitor } from '@react-three/drei';
 import { Bloom, ChromaticAberration, EffectComposer, Noise, Vignette } from '@react-three/postprocessing';
 import { BlendFunction } from 'postprocessing';
@@ -7,6 +7,13 @@ import * as THREE from 'three';
 import { useInView } from '@/hooks/useInView';
 import type { PerfTier } from '@/hooks/usePerformanceTier';
 import { INK } from '@/styles/tokens';
+import { CAPTURE_MODE, heroProgress } from '@/utils/heroProgress';
+
+// `?capture`: the README recorder steps frames itself with a fixed timestep, so the GIFs
+// play back smoothly regardless of how slowly the headless GPU renders.
+if (CAPTURE_MODE && typeof window !== 'undefined') {
+  Object.assign(window, { __cmAdvance: (t: number) => advance(t, true), __cmHero: heroProgress });
+}
 
 export interface SceneEffects {
   bloom?: number;
@@ -41,13 +48,13 @@ const DPR: Record<PerfTier, [number, number]> = {
 export function SceneContainer({ children, tier, camera, effects, className, label }: SceneContainerProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const inView = useInView(wrapRef, '100px');
-  const [dpr, setDpr] = useState(DPR[tier][1]);
+  const [dpr, setDpr] = useState(CAPTURE_MODE ? 1 : DPR[tier][1]);
   const [effectsOn, setEffectsOn] = useState(tier !== 'low');
 
   return (
     <div ref={wrapRef} className={className} role="img" aria-label={label}>
       <Canvas
-        frameloop={inView ? 'always' : 'never'}
+        frameloop={CAPTURE_MODE || !inView ? 'never' : 'always'}
         dpr={dpr}
         camera={{ fov: 55, near: 0.1, far: 400, position: [0, 0, 10], ...camera }}
         gl={{ antialias: !effectsOn, powerPreference: 'high-performance', alpha: false, stencil: false }}
@@ -57,7 +64,7 @@ export function SceneContainer({ children, tier, camera, effects, className, lab
           scene.background = new THREE.Color(INK[900]);
         }}
       >
-        <PerformanceMonitor
+        {!CAPTURE_MODE && <PerformanceMonitor
           bounds={() => [45, 58]}
           flipflops={3}
           onDecline={() => {
@@ -68,7 +75,7 @@ export function SceneContainer({ children, tier, camera, effects, className, lab
             setDpr(DPR.low[1]);
             setEffectsOn(false);
           }}
-        />
+        />}
         <Suspense fallback={null}>{children}</Suspense>
         {effectsOn && effects && (
           <EffectComposer multisampling={tier === 'high' ? 4 : 0} enableNormalPass={false}>
@@ -84,7 +91,7 @@ export function SceneContainer({ children, tier, camera, effects, className, lab
               radialModulation
               modulationOffset={0.3}
             />
-            <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={effects.noise ?? 0.25} />
+            <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={CAPTURE_MODE ? 0 : (effects.noise ?? 0.25)} />
             <Vignette eskil={false} offset={0.25} darkness={effects.vignette ?? 0.75} />
           </EffectComposer>
         )}

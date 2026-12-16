@@ -1,16 +1,21 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { LibraryItem, LibrarySort, LibraryTab } from '@/types/library';
+import type { FreeFilter, LibraryItem, LibrarySort, LibraryTab } from '@/types/library';
 
 interface LibraryState {
   tab: LibraryTab;
+  free: FreeFilter;
   genre: string;
   sort: LibrarySort;
   /** Item whose detail drawer is open. */
   active: LibraryItem | null;
   /** Public-domain issue open in the full reader. */
   reading: { item: LibraryItem; index: number } | null;
+  /** Novel open in the book reader. */
+  book: LibraryItem | null;
   setTab: (t: LibraryTab) => void;
+  setFree: (f: FreeFilter) => void;
+  readBook: (i: LibraryItem | null) => void;
   setGenre: (g: string) => void;
   setSort: (s: LibrarySort) => void;
   open: (i: LibraryItem | null) => void;
@@ -20,11 +25,15 @@ interface LibraryState {
 
 export const useLibraryStore = create<LibraryState>((set) => ({
   tab: 'free',
+  free: 'all',
   genre: '',
   sort: 'popular',
   active: null,
   reading: null,
+  book: null,
   setTab: (tab) => set({ tab, genre: '' }),
+  setFree: (free) => set({ free, genre: '' }),
+  readBook: (book) => set({ book }),
   setGenre: (genre) => set({ genre }),
   setSort: (sort) => set({ sort }),
   open: (active) => set({ active }),

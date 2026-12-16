@@ -21,6 +21,7 @@ import { ComicGridFallback } from '@/components/ui/ComicGridFallback';
 import { LibrarySection } from '@/components/library/LibrarySection';
 import { LibraryDrawer } from '@/components/library/LibraryDrawer';
 import { IssueReader } from '@/components/library/IssueReader';
+import { BookReader } from '@/components/library/BookReader';
 import { useUniverseTheme, useUniverseThemeSync } from '@/hooks/useUniverseTheme';
 import { canRun3D, usePerformanceTier } from '@/hooks/usePerformanceTier';
 import { useFontsReady } from '@/hooks/useFontsReady';
@@ -103,6 +104,7 @@ export default function App() {
       <PullListDrawer />
       <LibraryDrawer />
       <IssueReader />
+      <BookReader />
     </SmoothScrollProvider>
   );
 }
