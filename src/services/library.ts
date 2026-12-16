@@ -153,7 +153,8 @@ function dedupe(items: LibraryItem[]): LibraryItem[] {
 /* ------------------------------------------------------------------ official reader links */
 
 export const OFFICIAL_READERS: Record<'Marvel' | 'DC', LibraryLink[]> = {
-  Marvel: [{ label: 'Marvel Unlimited', url: 'https://www.marvel.com/unlimited' }],
+  // Marvel Unlimited closed in December 2026; its replacement is the Marvel Comics app (powered by WEBTOON).
+  Marvel: [{ label: 'Marvel Comics app', url: 'https://www.marvelcomicsapp.com/' }],
   DC: [{ label: 'DC Universe Infinite', url: 'https://www.dcuniverseinfinite.com/' }],
 };
 
@@ -162,7 +163,25 @@ export function readLinksFor(item: LibraryItem): LibraryLink[] {
   const own = item.links ?? [];
   const extra = own.length === 0 && (item.universe === 'Marvel' || item.universe === 'DC') ? OFFICIAL_READERS[item.universe] : [];
   const seen = new Set<string>();
-  return [...own, ...extra].filter((l) => (seen.has(l.label) ? false : (seen.add(l.label), true))).slice(0, 6);
+  return [...own, ...extra]
+    .map(fixLink)
+    .filter((l) => (seen.has(l.label) ? false : (seen.add(l.label), true)))
+    .sort((a, b) => rank(a) - rank(b))
+    .slice(0, 6);
+}
+
+/** Services that moved or closed, mapped to where they live now (checked December 2026). */
+function fixLink(l: LibraryLink): LibraryLink {
+  if (/marvel\.com\/unlimited/.test(l.url)) return OFFICIAL_READERS.Marvel[0]!;
+  if (/(^|\.)azuki\.co\//.test(l.url)) return { label: 'Omoi', url: l.url.replace(/https:\/\/(www\.)?azuki\.co/, 'https://www.omoi.com') };
+  return l;
+}
+
+/** English-language official readers first, so the Read button opens something most visitors can read. */
+const ENGLISH_FIRST = ['mangaplus.shueisha.co.jp', 'viz.com', 'kmanga.kodansha.com', 'webtoons.com', 'tapas.io', 'omoi.com', 'kodansha.us', 'inkr.com', 'yenpress.com', 'tappytoon.com', 'manta.net', 'lezhinus.com', 'comikey.com', 'global.manga-up.com', 'mangaplaza.com', 'marvelcomicsapp.com', 'dcuniverseinfinite.com'];
+function rank(l: LibraryLink): number {
+  const i = ENGLISH_FIRST.findIndex((h) => l.url.includes(h));
+  return i < 0 ? 100 : i;
 }
 
 /** Every title shown is readable: here in the app, or on an official reader. */
