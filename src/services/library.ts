@@ -26,25 +26,54 @@ interface PdJson {
   issueCount: number;
   pageCount: number;
 }
+interface OpenSeries extends PdSeries {
+  kind: 'Manga' | 'Webcomic';
+  license: string;
+  licenseUrl: string;
+  homepage: string;
+  cover: string;
+}
+interface BookJson {
+  books: { id: number; title: string; authors: string[]; genres: string[]; cover: string; downloads: number; summary: string; died: number | null }[];
+}
 
 export interface Bundled {
   items: LibraryItem[];
   free: LibraryItem[];
+  /** Readable units: comic issues, manga volumes/chapters and novels. */
+  readableCount: number;
   issueCount: number;
+  bookCount: number;
   pageCount: number;
 }
 
-export const archivePage = (id: string, n: number, width = 1100): string =>
-  `https://archive.org/download/${encodeURIComponent(id)}/page/n${n}_w${width}.jpg`;
+export const archivePage = (id: string, n: number, width = 1100, sub?: string): string =>
+  `https://archive.org/download/${encodeURIComponent(id)}/${sub ? `${encodeURIComponent(sub)}/` : ''}page/n${n}_w${width}.jpg`;
 export const archiveCover = (id: string): string => archivePage(id, 0, 420);
+
+/** Image URL of page n (0-based) of a readable issue. */
+export function issuePage(issue: ReadableIssue, n: number, width = 1100): string {
+  if (issue.pageUrls) return issue.pageUrls[n] ?? '';
+  return archivePage(issue.id, n + (issue.start ?? 0), width, issue.sub);
+}
+export const issueCover = (issue: ReadableIssue): string => issue.cover ?? issuePage(issue, 0, 420);
+export const issueLabel = (issue: ReadableIssue): string => issue.label ?? `#${issue.number}`;
+export const gutenbergUrl = (id: number): string => `https://www.gutenberg.org/ebooks/${id}`;
 export const archiveDetails = (id: string): string => `https://archive.org/details/${encodeURIComponent(id)}`;
 
 let bundled: Promise<Bundled> | null = null;
 
 export function loadBundled(): Promise<Bundled> {
-  bundled ??= Promise.all([import('@/data/catalog.json'), import('@/data/publicDomain.json')]).then(([c, p]) => {
+  bundled ??= Promise.all([
+    import('@/data/catalog.json'),
+    import('@/data/publicDomain.json'),
+    import('@/data/openComics.json'),
+    import('@/data/books.json'),
+  ]).then(([c, p, o, b]) => {
     const cat = (c.default as unknown as CatalogJson).entries;
     const pd = p.default as unknown as PdJson;
+    const open = (o.default as unknown as { series: OpenSeries[] }).series;
+    const books = (b.default as unknown as BookJson).books;
     const free: LibraryItem[] = pd.series.map((s) => ({
       id: s.id,
       source: 'archive',
@@ -62,9 +91,55 @@ export function loadBundled(): Promise<Bundled> {
       years: s.years,
       year: Number.parseInt(s.years, 10) || null,
       pages: s.issues.reduce((a, i) => a + i.pages, 0),
-      popularity: s.issues.length,
+      popularity: s.issues.length * 400,
     }));
-    return { items: dedupe(cat), free, issueCount: pd.issueCount, pageCount: pd.pageCount };
+    const openItems: LibraryItem[] = open.map((s) => ({
+      id: s.id,
+      source: 'archive',
+      universe: 'Free',
+      kind: s.kind,
+      title: s.title,
+      cover: s.cover ?? issueCover(s.issues[0]!),
+      creators: [s.publisher],
+      publisher: s.publisher,
+      genres: [s.genre, s.kind === 'Manga' ? 'Manga' : 'Webcomic'],
+      synopsis: s.synopsis,
+      links: [{ label: s.kind === 'Manga' ? 'Internet Archive' : 'Official site', url: s.homepage }],
+      sourceUrl: s.homepage,
+      license: s.license,
+      licenseUrl: s.licenseUrl,
+      issues: s.issues,
+      years: s.years,
+      year: Number.parseInt(s.years, 10) || null,
+      pages: s.issues.reduce((a, i) => a + i.pages, 0),
+      popularity: 60000 + s.issues.length,
+    }));
+    const bookItems: LibraryItem[] = books.map((bk) => ({
+      id: `pg-${bk.id}`,
+      source: 'gutenberg',
+      universe: 'Free',
+      kind: 'Novel',
+      title: bk.title,
+      cover: bk.cover,
+      creators: bk.authors,
+      genres: bk.genres,
+      synopsis: bk.summary,
+      links: [{ label: 'Project Gutenberg', url: gutenbergUrl(bk.id) }],
+      sourceUrl: gutenbergUrl(bk.id),
+      license: 'Public domain (US)',
+      bookId: bk.id,
+      popularity: bk.downloads,
+    }));
+    const issueCount = pd.issueCount + open.reduce((a, s) => a + s.issues.length, 0);
+    const pageCount = pd.pageCount + open.reduce((a, s) => a + s.issues.reduce((x, i) => x + i.pages, 0), 0);
+    return {
+      items: dedupe(cat),
+      free: [...openItems, ...free, ...bookItems],
+      readableCount: issueCount + bookItems.length,
+      issueCount,
+      bookCount: bookItems.length,
+      pageCount,
+    };
   });
   return bundled;
 }
@@ -106,11 +181,11 @@ export function readLinksFor(item: LibraryItem): LibraryLink[] {
   const key =
     item.kind === 'Manhwa' || item.kind === 'Manhua'
       ? 'Manhwa'
-      : item.universe === 'Golden Age'
+      : item.universe === 'Golden Age' || item.universe === 'Free'
         ? ''
         : item.universe;
   const extra = (key && OFFICIAL_READERS[key]) || [];
-  const all = [...own, ...extra, ...(item.universe === 'Golden Age' ? [] : OFFICIAL_READERS.Library!)];
+  const all = [...own, ...extra, ...(item.universe === 'Golden Age' || item.universe === 'Free' ? [] : OFFICIAL_READERS.Library!)];
   const seen = new Set<string>();
   return all.filter((l) => (seen.has(l.label) ? false : (seen.add(l.label), true))).slice(0, 6);
 }
@@ -243,7 +318,7 @@ export async function fetchJikan(opts: { page: number; search?: string; signal?:
   if (!res.ok) throw new Error(`Jikan ${res.status}`);
   const json = (await res.json()) as { data: JikanManga[]; pagination: { has_next_page: boolean; items: { total: number } } };
   return {
-    items: json.data.map((m) => {
+    items: json.data.filter((m) => !/questionmark|no_image/i.test(m.images.jpg.image_url ?? '')).map((m) => {
       const type = (m.type ?? 'Manga').toLowerCase();
       const kind: LibraryKind = type === 'manhwa' ? 'Manhwa' : type === 'manhua' ? 'Manhua' : type.includes('novel') ? 'Light novel' : type === 'one-shot' ? 'One-shot' : 'Manga';
       return {

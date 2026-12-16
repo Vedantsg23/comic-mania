@@ -16,7 +16,7 @@ CTX = ssl.create_default_context(cafile=CA) if os.path.exists(CA) else ssl.creat
 OUT = os.path.join(os.path.dirname(__file__), '..', 'src', 'data', 'publicDomain.json')
 PER_SERIES = int(os.environ.get('PD_PER_SERIES', '40'))
 
-# (series title, identifier prefix, publisher, years, genre, blurb)
+# (series title, identifier prefix, publisher, years, genre, blurb[, max issue number in the public-domain run])
 SERIES = [
   ("Daredevil Comics", "DaredevilComics", "Lev Gleason", "1941–1956", "Superhero", "The original boomerang-throwing Daredevil and his Little Wise Guys, from Charles Biro's Lev Gleason line."),
   ("Silver Streak Comics", "SilverStreakComics", "Lev Gleason", "1939–1942", "Superhero", "Where Daredevil debuted: speedsters, the Claw and Jack Cole's early work."),
@@ -37,6 +37,19 @@ SERIES = [
   ("Black Terror", "black-terror", "Nedor / Standard", "1942–1949", "Superhero", "Pharmacist Bob Benton and Tim become the Black Terror and Tim."),
   ("Captain Science", "captain-science", "Youthful", "1950–1951", "Sci-fi", "Atomic-age space adventures with Wally Wood art."),
   ("Atomic War!", "atomic-war", "Ace", "1952–1953", "Sci-fi", "Cold War nightmares of a nuclear World War III."),
+  ("Military Comics", "MilitaryComics", "Quality", "1941–1945", "War", "Blackhawk's debut, plus the Death Patrol and Archie Atkins, from Quality's wartime flagship."),
+  ("Modern Comics", "ModernComics", "Quality", "1945–1950", "Adventure", "Military Comics after the war: Blackhawk, Torchy and Kid Eternity."),
+  ("Blackhawk", "Blackhawk", "Quality", "1944–1956", "War", "The Blackhawk squadron's own series in its Quality years (issues 9–107).", 107),
+  ("Doll Man", "DollMan", "Quality", "1941–1953", "Superhero", "Darrel Dane, the six-inch crimefighter."),
+  ("Plastic Man", "PlasticMan", "Quality", "1943–1956", "Superhero", "Jack Cole's stretchable, rubber-limbed reformed crook in his original Quality run.", 64),
+  ("Kid Eternity", "KidEternity", "Quality", "1946–1949", "Superhero", "A boy who died before his time summons heroes from history with one word."),
+  ("Web of Evil", "WebOfEvil", "Quality", "1952–1954", "Horror", "Quality's pre-Code horror anthology."),
+  ("Blue Bolt", "BlueBolt", "Novelty Press", "1940–1949", "Superhero", "Joe Simon and Jack Kirby's early lightning-powered hero."),
+  ("Target Comics", "TargetComics", "Novelty Press", "1940–1949", "Superhero", "The Target and the Targeteers, Basil Wolverton's Spacehawk and more."),
+  ("Boy Comics", "BoyComics", "Lev Gleason", "1942–1956", "Adventure", "Crimebuster and his monkey Squeeks battle the villain Iron Jaw."),
+  ("Crime and Punishment", "CrimeAndPunishment", "Lev Gleason", "1948–1955", "Crime", "Lev Gleason's follow-up to Crime Does Not Pay."),
+  ("Journey into Fear", "JourneyIntoFear", "Superior", "1951–1954", "Horror", "Canadian-made pre-Code horror from Superior Publishers."),
+  ("Tales of Horror", "TalesOfHorror", "Toby Press", "1952–1954", "Horror", "Pre-Code horror from Toby Press."),
 ]
 
 def get(url):
@@ -69,12 +82,14 @@ def meta(ident):
 
 def main():
     out = []
-    for title, prefix, publisher, years, genre, blurb in SERIES:
+    for row in SERIES:
+        title, prefix, publisher, years, genre, blurb = row[:6]
+        max_no = row[6] if len(row) > 6 else 9999
         docs = search(prefix)
         cands = []
         for d in docs:
             n = issue_no(d['identifier'], prefix)
-            if n is None or n == 0:
+            if n is None or n == 0 or n > max_no:
                 continue
             cands.append((n, d['identifier']))
         seen = {}

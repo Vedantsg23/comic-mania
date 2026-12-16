@@ -225,7 +225,8 @@ export async function resolveCoverSource(
     img.decoding = 'async';
     img.crossOrigin = 'anonymous';
     img.referrerPolicy = 'no-referrer';
-    img.src = comic.coverArt.imageUrl;
+    // Same-origin proxy so WebGL can use the texture whatever CORS headers the cover host sends.
+    img.src = `/api/img?url=${encodeURIComponent(comic.coverArt.imageUrl)}`;
     await img.decode();
     return img;
   } catch {

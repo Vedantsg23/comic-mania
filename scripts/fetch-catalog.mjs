@@ -340,15 +340,15 @@ const CURATED = {
   'manga-akira-1': ['anilist', 'Akira'],
   'manga-one-piece-1': ['anilist', 'One Piece'],
   'manga-berserk-1': ['anilist', 'Berserk'],
-  'manga-monster-1': ['anilist', 'Monster Naoki Urasawa'],
-  'marvel-asm-33': ['ol', 'Amazing Spider-Man Master Planner', 'Stan Lee'],
+  'manga-monster-1': ['url', 'https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30001-Knby7l1jevE7.jpg'],
+  'marvel-asm-33': ['url', 'https://covers.openlibrary.org/b/id/661370-L.jpg'], // Amazing Spider-Man Masterworks
   'marvel-uxm-137': ['ol', 'X-Men The Dark Phoenix Saga', 'Chris Claremont'],
   'marvel-ig-1': ['ol', 'The Infinity Gauntlet', 'Jim Starlin'],
   'marvel-sw-1': ['ol', 'Secret Wars', 'Jonathan Hickman'],
   'dc-tdkr-1': ['ol', 'The Dark Knight Returns', 'Frank Miller'],
   'dc-watchmen-1': ['ol', 'Watchmen', 'Alan Moore'],
   'dc-allstar-superman-1': ['ol', 'All Star Superman', 'Grant Morrison'],
-  'dc-sandman-8': ['ol', 'The Sandman Preludes & Nocturnes', 'Neil Gaiman'],
+  'dc-sandman-8': ['url', 'https://covers.openlibrary.org/b/id/7508162-L.jpg'], // Preludes & Nocturnes (collects #8)
   'euro-tintin-blue-lotus': ['ol', 'The Blue Lotus', 'Hergé'],
   'euro-asterix-1': ['ol', 'Asterix the Gaul', 'René Goscinny'],
   'euro-incal-1': ['ol', 'The Incal', 'Alejandro Jodorowsky'],
@@ -365,7 +365,8 @@ async function fetchOverrides() {
   const out = {};
   for (const [id, [src, title, author]] of Object.entries(CURATED)) {
     try {
-      if (src === 'anilist') out[id] = await anilistSearchCover(title);
+      if (src === 'url') out[id] = title;
+      else if (src === 'anilist') out[id] = await anilistSearchCover(title);
       else {
         const doc = await olSearch(title, author);
         if (doc?.cover_i) out[id] = `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg`;

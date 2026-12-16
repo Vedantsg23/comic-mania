@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchMangaLive, fetchOpenLibrary, loadBundled, type Bundled } from '@/services/library';
-import type { LibraryItem, LibrarySort, LibraryTab } from '@/types/library';
+import type { FreeFilter, LibraryItem, LibrarySort, LibraryTab } from '@/types/library';
 import type { ComicUniverse } from '@/types/comic';
 
 const STEP = 40;
@@ -23,7 +23,7 @@ const titleKey = (i: LibraryItem) => norm(i.title).replace(/[^a-z0-9]/g, '');
 function matchesTab(i: LibraryItem, tab: LibraryTab): boolean {
   switch (tab) {
     case 'free':
-      return !!i.issues;
+      return !!i.issues || !!i.bookId;
     case 'all':
       return true;
     case 'Manga':
@@ -31,7 +31,7 @@ function matchesTab(i: LibraryItem, tab: LibraryTab): boolean {
     case 'Manhwa':
       return i.kind === 'Manhwa' || i.kind === 'Manhua';
     default:
-      return i.universe === tab && !i.issues;
+      return i.universe === tab && !i.issues && !i.bookId;
   }
 }
 
@@ -89,7 +89,10 @@ export interface Feed {
  * Bundled snapshot first (instant, filtered client-side), then endless live pages from the
  * public APIs once the snapshot runs out. Search queries go live immediately.
  */
-export function useLibraryFeed(bundled: Bundled | null, tab: LibraryTab, rawQuery: string, genre: string, sort: LibrarySort): Feed {
+const matchesFree = (i: LibraryItem, f: FreeFilter): boolean =>
+  f === 'all' || (f === 'novels' ? !!i.bookId : f === 'comics' ? i.universe === 'Golden Age' : i.kind === 'Manga' || i.kind === 'Webcomic');
+
+export function useLibraryFeed(bundled: Bundled | null, tab: LibraryTab, rawQuery: string, genre: string, sort: LibrarySort, free: FreeFilter = 'all'): Feed {
   const query = norm(rawQuery.trim());
   const [debounced, setDebounced] = useState(query);
   useEffect(() => {
@@ -100,8 +103,8 @@ export function useLibraryFeed(bundled: Bundled | null, tab: LibraryTab, rawQuer
   const base = useMemo(() => {
     if (!bundled) return [];
     const pool = tab === 'free' ? bundled.free : tab === 'all' ? [...bundled.free, ...bundled.items] : bundled.items;
-    return sortItems(pool.filter((i) => matchesTab(i, tab) && matchesQuery(i, query)), sort);
-  }, [bundled, tab, query, sort]);
+    return sortItems(pool.filter((i) => matchesTab(i, tab) && (tab !== 'free' || matchesFree(i, free)) && matchesQuery(i, query)), sort);
+  }, [bundled, tab, query, sort, free]);
 
   const [shown, setShown] = useState(STEP);
   const [live, setLive] = useState<LibraryItem[]>([]);
