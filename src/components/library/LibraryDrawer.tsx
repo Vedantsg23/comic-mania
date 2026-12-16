@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bookmark, BookmarkCheck, BookOpen, ExternalLink, Info, X } from 'lucide-react';
+import { Bookmark, BookmarkCheck, BookOpen, ExternalLink, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useLibraryStore, useReadingProgress } from '@/hooks/useLibraryStore';
 import { useIsPulled, usePullList } from '@/hooks/usePullList';
@@ -8,6 +8,7 @@ import { fetchOpenLibraryDescription, issueCover, issueLabel, readLinksFor } fro
 import { MOTION } from '@/styles/tokens';
 import type { LibraryItem } from '@/types/library';
 import { Cover } from './Cover';
+import { useBundled } from './useLibraryFeed';
 
 const SOURCE_LABEL: Record<LibraryItem['source'], string> = {
   anilist: 'AniList',
@@ -138,9 +139,17 @@ function Body({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
             <BookOpen className="size-5" /> {lastIssue >= 0 ? `Continue ${issueLabel(item.issues[lastIssue]!)}` : `Read ${issueLabel(item.issues[0]!)}`}
           </button>
         ) : (
-          <p className="flex flex-1 items-center gap-2 rounded-xl border border-white/10 bg-ink-950/40 px-4 py-3 text-sm text-paper/70">
-            <Info className="size-4 shrink-0 text-accent" /> Still under copyright: synopsis and details only.
-          </p>
+          links[0] ? (
+            <a
+              href={links[0].url}
+              target="_blank"
+              rel="noreferrer"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent py-3 font-bold text-ink-950 transition hover:brightness-110"
+            >
+              <BookOpen className="size-5" /> Read on {links[0].label}
+              <ExternalLink className="size-4" />
+            </a>
+          ) : null
         )}
         <button
           type="button"
@@ -202,14 +211,16 @@ function Body({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
         </div>
       )}
 
-      {links.length > 0 && !item.issues && !item.bookId && (
+      {!item.issues && !item.bookId && <FreeNow item={item} />}
+
+      {links.length > 1 && !item.issues && !item.bookId && (
         <details className="group px-5 pt-6">
           <summary className="cursor-pointer list-none font-mono text-xs tracking-[0.3em] text-paper/50 uppercase hover:text-accent">
             <span className="group-open:hidden">+</span>
-            <span className="hidden group-open:inline">−</span> Official reading options (optional, opens another site)
+            <span className="hidden group-open:inline">−</span> Also available on
           </summary>
           <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-            {links.map((l) => (
+            {links.slice(1).map((l) => (
               <li key={l.url}>
                 <a href={l.url} target="_blank" rel="noreferrer" className="flex items-center justify-between gap-2 rounded-xl border border-white/10 px-3 py-2.5 text-sm text-paper/85 hover:border-accent hover:text-paper">
                   {l.label}
@@ -233,8 +244,44 @@ function Body({ item, onClose }: { item: LibraryItem; onClose: () => void }) {
             ? 'These Golden Age issues are in the public domain; scans are streamed from the Internet Archive.'
             : item.license
               ? <>Shared by its creator under <a href={item.licenseUrl} target="_blank" rel="noreferrer" className="underline hover:text-accent">{item.license}</a>.</>
-              : 'Comic Mania shows details only for copyrighted titles and never hosts their pages.'}
+              : 'Read it on the official site above.'}
       </p>
     </>
+  );
+}
+
+const MANGA_KINDS = new Set(['Manga', 'Manhwa', 'Manhua', 'One-shot', 'Light novel']);
+
+/** "Read free now": complete titles readable on this site, picked to match what the reader was looking at. */
+function FreeNow({ item }: { item: LibraryItem }) {
+  const bundled = useBundled();
+  const openItem = useLibraryStore((s) => s.open);
+  if (!bundled) return null;
+  const comics = bundled.free.filter((f) => f.issues);
+  const genres = new Set(item.genres.map((g) => g.toLowerCase()));
+  const score = (f: LibraryItem) =>
+    (MANGA_KINDS.has(item.kind) ? (f.kind === 'Manga' ? 6 : f.kind === 'Webcomic' ? 4 : 0) : f.kind === 'Golden Age' ? 3 : 0) +
+    (item.universe === 'DC' && f.owner === 'DC' ? 5 : 0) +
+    f.genres.filter((g) => genres.has(g.toLowerCase())).length * 2 +
+    Math.min(2, (f.issues?.length ?? 0) / 50);
+  const picks = [...comics].sort((a, b) => score(b) - score(a)).slice(0, 6);
+  if (picks.length === 0) return null;
+  return (
+    <div className="px-5 pt-6">
+      <h3 className="font-mono text-xs tracking-[0.3em] text-paper/50 uppercase">Read free now, right here</h3>
+      <ul className="mt-3 grid grid-cols-3 gap-3">
+        {picks.map((f) => (
+          <li key={f.id}>
+            <button type="button" onClick={() => openItem(f)} className="group block w-full text-left">
+              <Cover src={f.cover} title={f.title} className="aspect-[2/3] w-full rounded-lg ring-1 ring-white/10 transition group-hover:ring-accent" />
+              <p className="mt-1 truncate text-xs font-semibold text-paper group-hover:text-accent">{f.title}</p>
+              <p className="text-[10px] text-paper/50">
+                {f.issues!.length} {f.kind === 'Golden Age' ? 'issues' : 'parts'} · free
+              </p>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

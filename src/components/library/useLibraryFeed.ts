@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { fetchMangaLive, fetchOpenLibrary, loadBundled, type Bundled } from '@/services/library';
+import { fetchMangaLive, fetchOpenLibrary, isReadable, loadBundled, type Bundled } from '@/services/library';
 import type { FreeFilter, LibraryItem, LibrarySort, LibraryTab } from '@/types/library';
 import type { ComicUniverse } from '@/types/comic';
 
@@ -27,7 +27,7 @@ function matchesTab(i: LibraryItem, tab: LibraryTab): boolean {
     case 'all':
       return true;
     case 'Manga':
-      return i.kind === 'Manga' || i.kind === 'One-shot';
+      return i.kind === 'Manga' || i.kind === 'One-shot' || i.kind === 'Webcomic';
     case 'Manhwa':
       return i.kind === 'Manhwa' || i.kind === 'Manhua';
     default:
@@ -60,16 +60,16 @@ function liveFetcherFor(tab: LibraryTab, query: string, sort: LibrarySort): { fe
     case 'free':
       return [];
     case 'Manga':
-      return [{ fetch: manga, label: 'MyAnimeList' }];
+      return [{ fetch: manga, label: 'AniList' }];
     case 'Manhwa':
       return [{ fetch: manhwa, label: 'AniList' }];
     case 'all':
-      return [
-        { fetch: manga, label: 'MyAnimeList' },
-        { fetch: western(), label: 'Open Library' },
-      ];
-    default:
+      return [{ fetch: manga, label: 'AniList' }];
+    case 'Marvel':
+    case 'DC':
       return [{ fetch: western(tab), label: 'Open Library' }];
+    default:
+      return [];
   }
 }
 
@@ -90,7 +90,7 @@ export interface Feed {
  * public APIs once the snapshot runs out. Search queries go live immediately.
  */
 const matchesFree = (i: LibraryItem, f: FreeFilter): boolean =>
-  f === 'all' || (f === 'novels' ? !!i.bookId : f === 'comics' ? i.universe === 'Golden Age' : i.kind === 'Manga' || i.kind === 'Webcomic');
+  f === 'all' || (f === 'novels' ? !!i.bookId : f === 'comics' ? i.universe === 'Golden Age' || i.kind === 'Comic strip' : i.kind === 'Manga' || i.kind === 'Webcomic');
 
 export function useLibraryFeed(bundled: Bundled | null, tab: LibraryTab, rawQuery: string, genre: string, sort: LibrarySort, free: FreeFilter = 'all'): Feed {
   const query = norm(rawQuery.trim());
@@ -102,8 +102,11 @@ export function useLibraryFeed(bundled: Bundled | null, tab: LibraryTab, rawQuer
 
   const base = useMemo(() => {
     if (!bundled) return [];
-    const pool = tab === 'free' ? bundled.free : tab === 'all' || tab === 'DC' || tab === 'Marvel' ? [...bundled.free, ...bundled.items] : bundled.items;
-    return sortItems(pool.filter((i) => matchesTab(i, tab) && (tab !== 'free' || matchesFree(i, free)) && matchesQuery(i, query)), sort);
+    const pool = tab === 'free' ? bundled.free : [...bundled.free, ...bundled.items];
+    const sorted = sortItems(pool.filter((i) => matchesTab(i, tab) && (tab !== 'free' || matchesFree(i, free)) && matchesQuery(i, query)), sort);
+    // Titles you can read right here always come first.
+    const readable = (i: LibraryItem) => !!i.issues || !!i.bookId;
+    return tab === 'all' ? sorted : [...sorted.filter(readable), ...sorted.filter((i) => !readable(i))];
   }, [bundled, tab, query, sort, free]);
 
   const [shown, setShown] = useState(STEP);
@@ -178,7 +181,7 @@ export function useLibraryFeed(bundled: Bundled | null, tab: LibraryTab, rawQuer
     const seen = new Set(base.map(titleKey));
     const extra = live.filter((i) => {
       const k = titleKey(i);
-      if (seen.has(k)) return false;
+      if (seen.has(k) || !isReadable(i)) return false;
       seen.add(k);
       return matchesTab(i, tab === 'all' ? 'all' : tab);
     });

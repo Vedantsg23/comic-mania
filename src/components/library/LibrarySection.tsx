@@ -4,7 +4,6 @@ import { BookOpen, Globe2, Loader2, Search, Sparkles, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useVaultStore } from '@/hooks/useVaultStore';
 import { useLibraryStore } from '@/hooks/useLibraryStore';
-import { fetchLiveTotals } from '@/services/library';
 import { MOTION } from '@/styles/tokens';
 import type { FreeFilter, LibraryItem, LibrarySort, LibraryTab } from '@/types/library';
 import { Cover } from './Cover';
@@ -17,8 +16,6 @@ const TABS: { id: LibraryTab; label: string }[] = [
   { id: 'Manhwa', label: 'Manhwa & Manhua' },
   { id: 'Marvel', label: 'Marvel' },
   { id: 'DC', label: 'DC' },
-  { id: 'European', label: 'European' },
-  { id: 'Indie', label: 'Indie' },
 ];
 
 const FREE: { id: FreeFilter; label: string }[] = [
@@ -45,13 +42,6 @@ export function LibrarySection() {
   const setQuery = useVaultStore((s) => s.setQuery);
   const feed = useLibraryFeed(bundled, tab, query, genre, sort, free);
   const sentinel = useRef<HTMLDivElement>(null);
-  const [totals, setTotals] = useState<{ manga: number; western: number } | null>(null);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    void fetchLiveTotals(ctrl.signal).then(setTotals);
-    return () => ctrl.abort();
-  }, []);
 
   // Deep links: #library scrolls here, #read/<series-id> opens a public-domain series.
   useEffect(() => {
@@ -78,26 +68,25 @@ export function LibrarySection() {
     return () => io.disconnect();
   }, [bundled, tab, feed.items.length, feed.loading]);
 
-  const browsable = (totals?.manga ?? 0) + (totals?.western ?? 0) + (bundled?.items.length ?? 0);
 
   return (
     <section id="library" aria-labelledby="library-title" className="relative scroll-mt-(--cm-nav-h) py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
-            <p className="font-mono text-xs tracking-[0.35em] text-accent uppercase">Library · live catalogue</p>
+            <p className="font-mono text-xs tracking-[0.35em] text-accent uppercase">Library</p>
             <h2 id="library-title" className="mt-2 font-comic text-5xl leading-[0.9] text-paper text-ink-stroke sm:text-7xl">
               Read <span className="text-accent">everything</span>
             </h2>
             <p className="mt-3 max-w-xl text-paper/70">
-              Over a thousand complete comics, manga volumes and novels you can read right here, plus the world's manga, manhwa and graphic
-              novels with links to where to read them legally.
+              Thousands of complete comics, manga and novels you can read right here, plus the world's manga, manhwa, Marvel and DC with a
+              Read button that takes you straight to their official reader.
             </p>
           </div>
           <dl className="grid grid-cols-3 gap-3 text-center sm:gap-5">
             <Stat value={bundled ? fmt(bundled.readableCount) : '…'} label="readable in-app" icon={<BookOpen className="size-4" />} />
             <Stat value={bundled ? fmt(bundled.pageCount) : '…'} label="comic pages" icon={<Sparkles className="size-4" />} />
-            <Stat value={totals ? fmt(browsable) : '…'} label="titles to browse" icon={<Globe2 className="size-4" />} />
+            <Stat value={bundled ? fmt(bundled.bookCount) : '…'} label="novels" icon={<Globe2 className="size-4" />} />
           </dl>
         </div>
 
@@ -188,7 +177,7 @@ export function LibrarySection() {
         {bundled && feed.items.length === 0 && !feed.loading && (
           <div className="mt-16 text-center">
             <p className="font-comic text-3xl text-paper/70">No matches.</p>
-            <p className="mt-2 text-sm text-paper/50">{tab === 'free' ? 'Try “Everything” to search every catalogue.' : 'Try another spelling or tab.'}</p>
+            <p className="mt-2 text-sm text-paper/50">{tab === 'free' ? 'Try “Everything” to search every shelf.' : 'Try another spelling or tab.'}</p>
           </div>
         )}
 
@@ -206,10 +195,9 @@ export function LibrarySection() {
 
         <p className="mt-10 text-center text-xs text-paper/40">
           Data and covers: <a className="underline hover:text-accent" href="https://anilist.co" target="_blank" rel="noreferrer">AniList</a>,{' '}
-          <a className="underline hover:text-accent" href="https://myanimelist.net" target="_blank" rel="noreferrer">MyAnimeList</a> via{' '}
-          <a className="underline hover:text-accent" href="https://jikan.moe" target="_blank" rel="noreferrer">Jikan</a>,{' '}
           <a className="underline hover:text-accent" href="https://openlibrary.org" target="_blank" rel="noreferrer">Open Library</a>. Public-domain scans:{' '}
-          <a className="underline hover:text-accent" href="https://archive.org" target="_blank" rel="noreferrer">Internet Archive</a>. Titles and artwork belong to their owners.
+          <a className="underline hover:text-accent" href="https://archive.org" target="_blank" rel="noreferrer">Internet Archive</a>. Novels:{' '}
+          <a className="underline hover:text-accent" href="https://www.gutenberg.org" target="_blank" rel="noreferrer">Project Gutenberg</a>.
         </p>
       </div>
     </section>
