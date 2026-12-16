@@ -27,6 +27,9 @@ export function getCoverTexture(comic: ComicIssue): THREE.Texture {
   if (USE_COVER_IMAGES && hasRealCover(comic)) {
     void resolveCoverSource(comic).then((src) => {
       if (src instanceof HTMLImageElement) {
+        // The real cover differs in size from the placeholder: free the GPU copy so it is
+        // re-allocated at the new size instead of being partially overwritten.
+        tex.dispose();
         tex.image = src;
         tex.needsUpdate = true;
       }
