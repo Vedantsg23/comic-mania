@@ -1,0 +1,388 @@
+/**
+ * Library data layer.
+ *  - Bundled snapshot (scripts/fetch-catalog.mjs + scripts/fetch-public-domain.py), lazy-loaded.
+ *  - Live APIs for endless browsing and search: Jikan (MyAnimeList) and AniList for manga,
+ *    Open Library for western comics and graphic novels. All are CORS-enabled public APIs.
+ *  - Public-domain issues are read straight from archive.org page images (hotlinked, never rehosted).
+ */
+import type { LibraryItem, LibraryKind, LibraryLink, ReadableIssue } from '@/types/library';
+import type { ComicUniverse } from '@/types/comic';
+
+interface CatalogJson {
+  entries: LibraryItem[];
+}
+interface PdSeries {
+  id: string;
+  title: string;
+  publisher: string;
+  years: string;
+  genre: string;
+  synopsis: string;
+  cover: string;
+  issues: ReadableIssue[];
+}
+interface PdJson {
+  series: PdSeries[];
+  issueCount: number;
+  pageCount: number;
+}
+
+export interface Bundled {
+  items: LibraryItem[];
+  free: LibraryItem[];
+  issueCount: number;
+  pageCount: number;
+}
+
+export const archivePage = (id: string, n: number, width = 1100): string =>
+  `https://archive.org/download/${encodeURIComponent(id)}/page/n${n}_w${width}.jpg`;
+export const archiveCover = (id: string): string => archivePage(id, 0, 420);
+export const archiveDetails = (id: string): string => `https://archive.org/details/${encodeURIComponent(id)}`;
+
+let bundled: Promise<Bundled> | null = null;
+
+export function loadBundled(): Promise<Bundled> {
+  bundled ??= Promise.all([import('@/data/catalog.json'), import('@/data/publicDomain.json')]).then(([c, p]) => {
+    const cat = (c.default as unknown as CatalogJson).entries;
+    const pd = p.default as unknown as PdJson;
+    const free: LibraryItem[] = pd.series.map((s) => ({
+      id: s.id,
+      source: 'archive',
+      universe: 'Golden Age',
+      kind: 'Golden Age',
+      title: s.title,
+      cover: archiveCover(s.cover),
+      creators: [],
+      publisher: s.publisher,
+      genres: [s.genre, 'Public domain'],
+      synopsis: s.synopsis,
+      links: [{ label: 'Internet Archive', url: archiveDetails(s.cover) }],
+      sourceUrl: archiveDetails(s.cover),
+      issues: s.issues,
+      years: s.years,
+      year: Number.parseInt(s.years, 10) || null,
+      pages: s.issues.reduce((a, i) => a + i.pages, 0),
+      popularity: s.issues.length,
+    }));
+    return { items: dedupe(cat), free, issueCount: pd.issueCount, pageCount: pd.pageCount };
+  });
+  return bundled;
+}
+
+function dedupe(items: LibraryItem[]): LibraryItem[] {
+  const seen = new Set<string>();
+  return items.filter((i) => (seen.has(i.id) ? false : (seen.add(i.id), true)));
+}
+
+/* ------------------------------------------------------------------ official reader links */
+
+export const OFFICIAL_READERS: Record<string, LibraryLink[]> = {
+  Marvel: [
+    { label: 'Marvel Unlimited', url: 'https://www.marvel.com/unlimited' },
+    { label: 'Free Marvel comics', url: 'https://www.marvel.com/comics/discover/1278/free-comics' },
+  ],
+  DC: [
+    { label: 'DC Universe Infinite', url: 'https://www.dcuniverseinfinite.com/' },
+    { label: 'Free DC comics', url: 'https://www.dc.com/comics' },
+  ],
+  Manga: [
+    { label: 'MANGA Plus', url: 'https://mangaplus.shueisha.co.jp/' },
+    { label: 'VIZ Shonen Jump', url: 'https://www.viz.com/shonenjump' },
+  ],
+  Manhwa: [
+    { label: 'WEBTOON', url: 'https://www.webtoons.com/' },
+    { label: 'Tapas', url: 'https://tapas.io/' },
+  ],
+  European: [{ label: 'Europe Comics', url: 'https://www.europecomics.com/' }],
+  Indie: [{ label: 'Comixology / Kindle', url: 'https://www.amazon.com/comixology' }],
+  Library: [
+    { label: 'Libby (library card)', url: 'https://libbyapp.com/' },
+    { label: 'Hoopla (library card)', url: 'https://www.hoopladigital.com/' },
+  ],
+};
+
+export function readLinksFor(item: LibraryItem): LibraryLink[] {
+  const own = item.links ?? [];
+  const key =
+    item.kind === 'Manhwa' || item.kind === 'Manhua'
+      ? 'Manhwa'
+      : item.universe === 'Golden Age'
+        ? ''
+        : item.universe;
+  const extra = (key && OFFICIAL_READERS[key]) || [];
+  const all = [...own, ...extra, ...(item.universe === 'Golden Age' ? [] : OFFICIAL_READERS.Library!)];
+  const seen = new Set<string>();
+  return all.filter((l) => (seen.has(l.label) ? false : (seen.add(l.label), true))).slice(0, 6);
+}
+
+/** Combine the caller's abort signal with a timeout so one slow API never stalls the feed. */
+function withTimeout(signal: AbortSignal | undefined, ms: number): AbortSignal {
+  const t = AbortSignal.timeout(ms);
+  return signal ? AbortSignal.any([signal, t]) : t;
+}
+
+/* ------------------------------------------------------------------ live: AniList */
+
+const ANILIST = 'https://graphql.anilist.co';
+const AL_QUERY = `query ($page:Int,$perPage:Int,$search:String,$sort:[MediaSort],$genre:String,$country:CountryCode){
+  Page(page:$page,perPage:$perPage){ pageInfo{ total hasNextPage }
+    media(type:MANGA,isAdult:false,search:$search,sort:$sort,genre:$genre,countryOfOrigin:$country){
+      id title{ romaji english } coverImage{ extraLarge large color } startDate{ year } format status chapters volumes
+      genres averageScore popularity countryOfOrigin description(asHtml:false) siteUrl
+      staff(perPage:2,sort:RELEVANCE){ nodes{ name{ full } } }
+      externalLinks{ site url type }
+    } } }`;
+
+const OFFICIAL_SITES = /manga ?plus|viz|webtoon|tapas|kodansha|shonen jump|comikey|azuki|inkr|k ?manga|yen press|seven seas|square enix|j-novel|tappytoon|lezhin|pocket comics|bilibili|crunchyroll/i;
+
+interface AlMedia {
+  id: number;
+  title: { romaji: string; english: string | null };
+  coverImage: { extraLarge: string; large: string; color: string | null };
+  startDate: { year: number | null };
+  format: string;
+  status: string | null;
+  chapters: number | null;
+  volumes: number | null;
+  genres: string[];
+  averageScore: number | null;
+  popularity: number;
+  countryOfOrigin: string;
+  description: string | null;
+  siteUrl: string;
+  staff: { nodes: { name: { full: string } }[] };
+  externalLinks: { site: string; url: string; type: string }[] | null;
+}
+
+export function mapAniList(m: AlMedia): LibraryItem {
+  const kind: LibraryKind =
+    m.format === 'NOVEL' ? 'Light novel' : m.format === 'ONE_SHOT' ? 'One-shot' : m.countryOfOrigin === 'KR' ? 'Manhwa' : m.countryOfOrigin === 'CN' || m.countryOfOrigin === 'TW' ? 'Manhua' : 'Manga';
+  return {
+    id: `al-${m.id}`,
+    source: 'anilist',
+    universe: 'Manga',
+    kind,
+    title: m.title.english || m.title.romaji,
+    altTitle: m.title.english && m.title.english !== m.title.romaji ? m.title.romaji : undefined,
+    cover: m.coverImage.extraLarge || m.coverImage.large,
+    color: m.coverImage.color,
+    year: m.startDate.year,
+    creators: m.staff.nodes.map((n) => n.name.full),
+    country: m.countryOfOrigin,
+    genres: m.genres,
+    score: m.averageScore,
+    popularity: m.popularity,
+    status: m.status,
+    chapters: m.chapters,
+    volumes: m.volumes,
+    synopsis: clean(m.description ?? ''),
+    links: (m.externalLinks ?? [])
+      .filter((l) => l.type === 'STREAMING' || OFFICIAL_SITES.test(l.site))
+      .slice(0, 4)
+      .map((l) => ({ label: l.site, url: l.url })),
+    sourceUrl: m.siteUrl,
+  };
+}
+
+export async function fetchAniList(opts: {
+  page: number;
+  search?: string;
+  sort?: string;
+  genre?: string;
+  country?: string;
+  signal?: AbortSignal;
+}): Promise<{ items: LibraryItem[]; total: number; hasNext: boolean }> {
+  const res = await fetch(ANILIST, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      query: AL_QUERY,
+      variables: {
+        page: opts.page,
+        perPage: 40,
+        search: opts.search || undefined,
+        sort: [opts.search ? 'SEARCH_MATCH' : (opts.sort ?? 'POPULARITY_DESC')],
+        genre: opts.genre || undefined,
+        country: opts.country || undefined,
+      },
+    }),
+    signal: withTimeout(opts.signal, 12000),
+  });
+  if (!res.ok) throw new Error(`AniList ${res.status}`);
+  const json = (await res.json()) as { data: { Page: { pageInfo: { total: number; hasNextPage: boolean }; media: AlMedia[] } } };
+  const p = json.data.Page;
+  return { items: p.media.map(mapAniList), total: p.pageInfo.total, hasNext: p.pageInfo.hasNextPage };
+}
+
+/* ------------------------------------------------------------------ live: Jikan (MyAnimeList) */
+
+interface JikanManga {
+  mal_id: number;
+  url: string;
+  images: { webp?: { large_image_url?: string; image_url?: string }; jpg: { large_image_url?: string; image_url: string } };
+  title: string;
+  title_english: string | null;
+  type: string | null;
+  chapters: number | null;
+  volumes: number | null;
+  status: string | null;
+  score: number | null;
+  members: number | null;
+  synopsis: string | null;
+  published: { prop: { from: { year: number | null } } };
+  authors: { name: string }[];
+  genres: { name: string }[];
+  demographics: { name: string }[];
+}
+
+export async function fetchJikan(opts: { page: number; search?: string; signal?: AbortSignal }): Promise<{ items: LibraryItem[]; total: number; hasNext: boolean }> {
+  const params = new URLSearchParams({ page: String(opts.page), limit: '25', sfw: 'true' });
+  if (opts.search) params.set('q', opts.search);
+  else params.set('order_by', 'members'), params.set('sort', 'desc');
+  const res = await fetch(`https://api.jikan.moe/v4/manga?${params}`, { signal: withTimeout(opts.signal, 7000) });
+  if (!res.ok) throw new Error(`Jikan ${res.status}`);
+  const json = (await res.json()) as { data: JikanManga[]; pagination: { has_next_page: boolean; items: { total: number } } };
+  return {
+    items: json.data.map((m) => {
+      const type = (m.type ?? 'Manga').toLowerCase();
+      const kind: LibraryKind = type === 'manhwa' ? 'Manhwa' : type === 'manhua' ? 'Manhua' : type.includes('novel') ? 'Light novel' : type === 'one-shot' ? 'One-shot' : 'Manga';
+      return {
+        id: `mal-${m.mal_id}`,
+        source: 'jikan',
+        universe: 'Manga',
+        kind,
+        title: m.title_english || m.title,
+        altTitle: m.title_english ? m.title : undefined,
+        cover: m.images.webp?.large_image_url || m.images.jpg.large_image_url || m.images.jpg.image_url,
+        year: m.published?.prop?.from?.year ?? null,
+        creators: m.authors.map((a) => a.name.split(', ').reverse().join(' ')).slice(0, 2),
+        genres: [...m.genres, ...m.demographics].map((g) => g.name),
+        score: m.score ? Math.round(m.score * 10) : null,
+        popularity: m.members ?? 0,
+        status: m.status,
+        chapters: m.chapters,
+        volumes: m.volumes,
+        synopsis: clean(m.synopsis ?? ''),
+        links: [],
+        sourceUrl: m.url,
+      } satisfies LibraryItem;
+    }),
+    total: json.pagination.items.total,
+    hasNext: json.pagination.has_next_page,
+  };
+}
+
+/** Manga browse/search: Jikan (deepest catalogue), falling back to AniList if Jikan is busy. */
+export async function fetchMangaLive(opts: { page: number; search?: string; signal?: AbortSignal; kind?: 'Manhwa' }) {
+  if (opts.kind === 'Manhwa') return { ...(await fetchAniList({ ...opts, country: 'KR' })), source: 'AniList' as const };
+  try {
+    return { ...(await fetchJikan(opts)), source: 'MyAnimeList' as const };
+  } catch (e) {
+    if (opts.signal?.aborted) throw e;
+    return { ...(await fetchAniList(opts)), source: 'AniList' as const };
+  }
+}
+
+/* ------------------------------------------------------------------ live: Open Library */
+
+const OL_SUBJECTS = 'subject:"comic books, strips, etc" OR subject:"graphic novels" OR subject:comics OR subject:"cartoons and comics"';
+const OL_UNIVERSE_Q: Partial<Record<ComicUniverse, string>> = {
+  Marvel: 'publisher:"Marvel" OR subject:"marvel comics" OR subject:"Marvel Comics Group"',
+  DC: 'publisher:"DC Comics" OR subject:"DC Comics"',
+  European: '(subject:"bandes dessinées" OR subject:"bande dessinée" OR subject:"Comic books, strips, etc., French" OR subject:"Comic books, strips, etc., Belgian")',
+  Indie: `(${OL_SUBJECTS}) AND -publisher:"Marvel" AND -publisher:"DC Comics"`,
+};
+
+interface OlDoc {
+  key: string;
+  title: string;
+  author_name?: string[];
+  first_publish_year?: number;
+  cover_i?: number;
+  publisher?: string[];
+  subject?: string[];
+  number_of_pages_median?: number;
+  edition_count?: number;
+  ratings_average?: number;
+}
+
+export async function fetchOpenLibrary(opts: {
+  page: number;
+  search?: string;
+  universe?: ComicUniverse;
+  sort?: string;
+  signal?: AbortSignal;
+}): Promise<{ items: LibraryItem[]; total: number; hasNext: boolean }> {
+  const scope = (opts.universe && OL_UNIVERSE_Q[opts.universe]) || OL_SUBJECTS;
+  const q = opts.search ? `${opts.search} AND (${scope})` : `(${scope})`;
+  const params = new URLSearchParams({
+    q,
+    page: String(opts.page),
+    limit: '40',
+    fields: 'key,title,author_name,first_publish_year,cover_i,publisher,subject,number_of_pages_median,edition_count,ratings_average',
+  });
+  if (!opts.search) params.set('sort', opts.sort === 'newest' ? 'new' : 'editions');
+  const res = await fetch(`https://openlibrary.org/search.json?${params}`, { signal: withTimeout(opts.signal, 15000) });
+  if (!res.ok) throw new Error(`Open Library ${res.status}`);
+  const json = (await res.json()) as { numFound: number; docs: OlDoc[] };
+  const items = json.docs
+    .filter((d) => d.cover_i)
+    .map((d): LibraryItem => {
+      const pubs = (d.publisher ?? []).join(' ');
+      const universe: ComicUniverse =
+        opts.universe ?? (/marvel/i.test(pubs) ? 'Marvel' : /\bDC\b|DC Comics/.test(pubs) ? 'DC' : /dupuis|dargaud|casterman|lombard|glénat|delcourt|humanoids/i.test(pubs) ? 'European' : 'Indie');
+      return {
+        id: `ol-${d.key.split('/').pop()}`,
+        source: 'openlibrary',
+        universe,
+        kind: 'Graphic novel',
+        title: d.title,
+        cover: `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg`,
+        year: d.first_publish_year ?? null,
+        creators: (d.author_name ?? []).slice(0, 2),
+        publisher: d.publisher?.[0],
+        genres: (d.subject ?? []).filter((s) => s.length < 22 && !/comic|graphic|strips|fiction$/i.test(s)).slice(0, 4),
+        score: d.ratings_average ? Math.round(d.ratings_average * 20) : null,
+        popularity: d.edition_count ?? 0,
+        pages: d.number_of_pages_median ?? null,
+        synopsis: '',
+        links: [],
+        sourceUrl: `https://openlibrary.org${d.key}`,
+      };
+    });
+  return { items, total: json.numFound, hasNext: opts.page * 40 < json.numFound };
+}
+
+/** Description for an Open Library work, fetched on demand when its drawer opens. */
+export async function fetchOpenLibraryDescription(item: LibraryItem, signal?: AbortSignal): Promise<string> {
+  const res = await fetch(`${item.sourceUrl}.json`, { signal });
+  if (!res.ok) return '';
+  const w = (await res.json()) as { description?: string | { value: string } };
+  const d = typeof w.description === 'string' ? w.description : (w.description?.value ?? '');
+  return clean(d).slice(0, 700);
+}
+
+/* ------------------------------------------------------------------ live totals (for the stats strip) */
+
+export async function fetchLiveTotals(signal?: AbortSignal): Promise<{ manga: number; western: number }> {
+  const [manga, western] = await Promise.all([
+    fetch('https://api.jikan.moe/v4/manga?limit=1', { signal: withTimeout(signal, 8000) })
+      .then((r) => r.json() as Promise<{ pagination: { items: { total: number } } }>)
+      .then((j) => j.pagination.items.total)
+      .catch(() => 0),
+    fetch(`https://openlibrary.org/search.json?${new URLSearchParams({ q: `(${OL_SUBJECTS})`, limit: '1', fields: 'key' })}`, { signal })
+      .then((r) => r.json() as Promise<{ numFound: number }>)
+      .then((j) => j.numFound)
+      .catch(() => 0),
+  ]);
+  return { manga, western };
+}
+
+function clean(s: string): string {
+  return s
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\[Written by MAL Rewrite\]|\(Source:[^)]*\)/gi, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}

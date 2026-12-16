@@ -1,11 +1,10 @@
-import { useMemo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Bookmark, BookmarkCheck, Star } from 'lucide-react';
 import { useVisibleComics } from '@/hooks/useVisibleComics';
 import { useIsPulled, usePullList } from '@/hooks/usePullList';
 import { useUniverseStore } from '@/hooks/useUniverseTheme';
 import { useVaultStore } from '@/hooks/useVaultStore';
-import { getProceduralCoverUrl } from '@/utils/proceduralCover';
+import { useComicCover } from '@/hooks/useComicCover';
 import { MOTION } from '@/styles/tokens';
 import type { ComicIssue } from '@/types/comic';
 
@@ -31,7 +30,7 @@ function CoverCard({ comic, fontsReady }: { comic: ComicIssue; fontsReady: boole
   const toggle = usePullList((s) => s.toggle);
   const select = useVaultStore((s) => s.select);
   const setActiveAccent = useUniverseStore((s) => s.setActiveAccent);
-  const cover = useMemo(() => (fontsReady ? getProceduralCoverUrl(comic, 360) : undefined), [comic, fontsReady]);
+  const { src: cover, onError } = useComicCover(comic, 360, fontsReady);
 
   return (
     <motion.li
@@ -47,7 +46,7 @@ function CoverCard({ comic, fontsReady }: { comic: ComicIssue; fontsReady: boole
       <div className="relative transition-transform duration-500 ease-(--ease-out-expo) group-hover:[transform:rotateY(-8deg)_rotateX(4deg)_translateZ(12px)]">
         <button type="button" onClick={() => select(comic.id)} className="block w-full" aria-label={`Open ${comic.title} ${comic.issueNumber}`}>
           {cover ? (
-            <img src={cover} alt="" className="aspect-[6.625/10.25] w-full rounded-(--radius-slab) object-cover shadow-slab" loading="lazy" />
+            <img src={cover} onError={onError} referrerPolicy="no-referrer" alt="" className="aspect-[6.625/10.25] w-full rounded-(--radius-slab) object-cover shadow-slab" loading="lazy" />
           ) : (
             <span className="block aspect-[6.625/10.25] w-full animate-pulse rounded-(--radius-slab) bg-ink-700" />
           )}

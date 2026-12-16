@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Build src/data/publicDomain.json: complete, page-by-page readable public-domain
+Golden Age comics hosted by the Internet Archive (folkscanomy comics mirror).
+
+Only publishers whose 1930s-50s comics are widely documented as public domain
+(copyrights never renewed) are included. Page images are hotlinked from
+archive.org at read time; nothing is rehosted.
+
+Usage: python3 scripts/fetch-public-domain.py
+"""
+import json, os, re, ssl, sys, urllib.parse, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+CA = os.path.expanduser('~/.ccr/ca-bundle.crt')
+CTX = ssl.create_default_context(cafile=CA) if os.path.exists(CA) else ssl.create_default_context()
+OUT = os.path.join(os.path.dirname(__file__), '..', 'src', 'data', 'publicDomain.json')
+PER_SERIES = int(os.environ.get('PD_PER_SERIES', '40'))
+
+# (series title, identifier prefix, publisher, years, genre, blurb)
+SERIES = [
+  ("Daredevil Comics", "DaredevilComics", "Lev Gleason", "1941–1956", "Superhero", "The original boomerang-throwing Daredevil and his Little Wise Guys, from Charles Biro's Lev Gleason line."),
+  ("Silver Streak Comics", "SilverStreakComics", "Lev Gleason", "1939–1942", "Superhero", "Where Daredevil debuted: speedsters, the Claw and Jack Cole's early work."),
+  ("Crime Does Not Pay", "CrimeDoesNotPay", "Lev Gleason", "1942–1955", "Crime", "The best-selling true-crime comic that launched the crime boom of the 1940s."),
+  ("Cat-Man Comics", "Cat-manComics", "Holyoke", "1941–1946", "Superhero", "David Merryweather, raised by a tigress, fights crime with his partner the Kitten."),
+  ("Amazing-Man Comics", "AmazingManComics", "Centaur", "1939–1942", "Superhero", "Bill Everett's Amazing-Man, a Tibetan-trained hero who can turn into green mist."),
+  ("Hit Comics", "HitComics", "Quality", "1940–1950", "Superhero", "Quality's anthology of the Red Bee, Hercules and Kid Eternity."),
+  ("Crack Comics", "CrackComics", "Quality", "1940–1949", "Superhero", "Home of Captain Triumph, the Black Condor and the Clock."),
+  ("Smash Comics", "SmashComics", "Quality", "1939–1949", "Superhero", "Lou Fine's Ray, Wildfire and the robot Bozo."),
+  ("Police Comics", "PoliceComics", "Quality", "1941–1953", "Superhero", "Jack Cole's Plastic Man, Will Eisner's Spirit reprints and Phantom Lady."),
+  ("Feature Comics", "FeatureComics", "Quality", "1939–1950", "Superhero", "Doll Man, the first shrinking superhero, in his longest-running home."),
+  ("National Comics", "NationalComics", "Quality", "1940–1949", "Superhero", "Uncle Sam, Wonder Boy and Madame X from Quality's flagship."),
+  ("Shocking Mystery Cases", "ShockingMysteryCases", "Star", "1952–1954", "Horror", "Pre-Code shockers with lurid L.B. Cole covers."),
+  ("Startling Terror Tales", "StartlingTerrorTales", "Star", "1952–1954", "Horror", "Classic pre-Code horror from Star Publications."),
+  ("Dark Mysteries", "DarkMysteries", "Master / Merit", "1951–1955", "Horror", "Pre-Code horror anthology from Master Publications."),
+  ("Mister Mystery", "MisterMystery", "Aragon", "1951–1954", "Horror", "Infamous pre-Code horror hosted by the sinister Mister Mystery."),
+  ("Web of Mystery", "webofmystery-comics", "Ace", "1951–1955", "Horror", "Ace Comics' pre-Code horror anthology."),
+  ("Black Terror", "black-terror", "Nedor / Standard", "1942–1949", "Superhero", "Pharmacist Bob Benton and Tim become the Black Terror and Tim."),
+  ("Captain Science", "captain-science", "Youthful", "1950–1951", "Sci-fi", "Atomic-age space adventures with Wally Wood art."),
+  ("Atomic War!", "atomic-war", "Ace", "1952–1953", "Sci-fi", "Cold War nightmares of a nuclear World War III."),
+]
+
+def get(url):
+    return json.load(urllib.request.urlopen(url, context=CTX, timeout=90))
+
+def search(prefix):
+    q = f'identifier:{prefix}* AND mediatype:texts AND collection:(folkscanomy OR comics)'
+    p = [('q', q), ('rows', 400), ('output', 'json'), ('fl[]', 'identifier'), ('fl[]', 'title'), ('fl[]', 'date')]
+    return get('https://archive.org/advancedsearch.php?' + urllib.parse.urlencode(p))['response']['docs']
+
+def issue_no(ident, prefix):
+    rest = ident[len(prefix):]
+    m = re.match(r'[-_]?(?:v\d+[-_]?)?0*(\d{1,3})', rest, re.I)
+    return int(m.group(1)) if m else None
+
+def meta(ident):
+    try:
+        m = get('https://archive.org/metadata/' + ident)
+    except Exception as e:
+        return None
+    files = m.get('files', [])
+    jp2 = [f for f in files if f.get('name', '').endswith('_jp2.zip')]
+    if len(jp2) != 1:  # need exactly one book per item for /page/nN to map cleanly
+        return None
+    pages = int(jp2[0].get('filecount') or 0) - 1  # zip lists its folder entry too
+    md = m.get('metadata', {})
+    if pages < 8 or pages > 260:
+        return None
+    return {'pages': pages, 'title': (md.get('title') or ident).strip(), 'date': md.get('date')}
+
+def main():
+    out = []
+    for title, prefix, publisher, years, genre, blurb in SERIES:
+        docs = search(prefix)
+        cands = []
+        for d in docs:
+            n = issue_no(d['identifier'], prefix)
+            if n is None or n == 0:
+                continue
+            cands.append((n, d['identifier']))
+        seen = {}
+        for n, ident in sorted(cands):
+            seen.setdefault(n, ident)  # first identifier per issue number
+        picked = sorted(seen.items())[:PER_SERIES]
+        with ThreadPoolExecutor(8) as ex:
+            metas = list(ex.map(lambda t: meta(t[1]), picked))
+        issues = []
+        for (n, ident), mt in zip(picked, metas):
+            if not mt:
+                continue
+            issues.append({'id': ident, 'number': n, 'pages': mt['pages'], 'date': mt['date']})
+        print(f'{title}: {len(docs)} found, {len(issues)} readable issues', flush=True)
+        if not issues:
+            continue
+        slug = re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-')
+        out.append({
+            'id': 'pd-' + slug, 'title': title, 'publisher': publisher, 'years': years,
+            'genre': genre, 'synopsis': blurb, 'cover': issues[0]['id'], 'issues': issues,
+        })
+    total_issues = sum(len(s['issues']) for s in out)
+    total_pages = sum(i['pages'] for s in out for i in s['issues'])
+    data = {'source': 'Internet Archive (archive.org) public-domain comics', 'series': out,
+            'issueCount': total_issues, 'pageCount': total_pages}
+    with open(OUT, 'w') as f:
+        json.dump(data, f, separators=(',', ':'))
+    print(f'Wrote {len(out)} series, {total_issues} issues, {total_pages} pages -> {OUT}')
+
+if __name__ == '__main__':
+    main()

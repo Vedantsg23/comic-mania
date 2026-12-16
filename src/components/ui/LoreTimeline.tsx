@@ -11,7 +11,7 @@ import { GLOBAL_COMICS, UNIVERSE_THEMES } from '@/data/comics';
 import { useVaultStore } from '@/hooks/useVaultStore';
 import { useUniverseStore } from '@/hooks/useUniverseTheme';
 import { useLenis } from '@/components/layout/SmoothScrollProvider';
-import { getProceduralCoverUrl } from '@/utils/proceduralCover';
+import { useComicCover } from '@/hooks/useComicCover';
 import type { ComicIssue } from '@/types/comic';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -78,7 +78,7 @@ function TimelineRow({ comic, side, fontsReady }: { comic: ComicIssue; side: 'le
   const select = useVaultStore((s) => s.select);
   const setUniverse = useUniverseStore((s) => s.setUniverse);
   const lenis = useLenis();
-  const cover = useMemo(() => (fontsReady ? getProceduralCoverUrl(comic, 300) : undefined), [comic, fontsReady]);
+  const { src: cover, onError } = useComicCover(comic, 300, fontsReady);
   const accent = UNIVERSE_THEMES[comic.universe].accentHex;
 
   const flyTo = () => {
@@ -119,7 +119,7 @@ function TimelineRow({ comic, side, fontsReady }: { comic: ComicIssue; side: 'le
             style={{ backgroundImage: `radial-gradient(${accent} 1.4px, transparent 2px)`, backgroundSize: '10px 10px' }}
           />
           {cover ? (
-            <img src={cover} alt="" className="aspect-[6.625/10.25] w-full rounded-md shadow-slab transition-transform duration-500 group-hover:-translate-y-2 group-hover:-rotate-2" />
+            <img src={cover} onError={onError} referrerPolicy="no-referrer" alt="" className="aspect-[6.625/10.25] w-full rounded-md shadow-slab transition-transform duration-500 group-hover:-translate-y-2 group-hover:-rotate-2" />
           ) : (
             <span className="block aspect-[6.625/10.25] w-full animate-pulse rounded-md bg-ink-700" />
           )}

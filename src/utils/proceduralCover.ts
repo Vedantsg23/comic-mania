@@ -203,6 +203,9 @@ export function generateProceduralCover(comic: ComicIssue, opts: CoverOptions = 
   return canvas;
 }
 
+/** True when the issue has real published cover art (hotlinked from Open Library / AniList). */
+export const hasRealCover = (comic: ComicIssue): boolean => /^https?:\/\//.test(comic.coverArt.imageUrl);
+
 /** Data URL helper for DOM <img> fallbacks. */
 export function getProceduralCoverUrl(comic: ComicIssue, width = 360): string {
   return generateProceduralCover(comic, { width }).toDataURL('image/webp', 0.9);
@@ -216,9 +219,12 @@ export async function resolveCoverSource(
   comic: ComicIssue,
   width = 512,
 ): Promise<HTMLImageElement | HTMLCanvasElement> {
+  if (!hasRealCover(comic)) return generateProceduralCover(comic, { width });
   try {
     const img = new Image();
     img.decoding = 'async';
+    img.crossOrigin = 'anonymous';
+    img.referrerPolicy = 'no-referrer';
     img.src = comic.coverArt.imageUrl;
     await img.decode();
     return img;
